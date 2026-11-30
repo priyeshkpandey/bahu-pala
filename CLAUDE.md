@@ -89,6 +89,9 @@ Full layout, schemas, API: `02_IMPLEMENTATION_PLAN.md` §2–§5c.
 - **Local ports:** the owner's machine runs other projects on 5173 and 8080, so this repo uses API **8787** and Vite **5180** (`strictPort`). Never `pkill -f vite`/`tsx` by pattern; kill only PIDs you started.
 - **TS setup:** TypeScript 7, `module: NodeNext`, imports use explicit `.ts` extensions (`allowImportingTsExtensions` for typecheck; `rewriteRelativeImportExtensions` for `tsconfig.build.json`). Biome 2 handles lint + format (`npm run format` to fix).
 - Local Node may be newer than 22 (engines `>=22`); CI and the container use 22.
+- **Core engine (Phase 1):** `analyzePr(input, ctx)` in `src/core/analyze.ts` is the pure entry point; `ctx.registry` holds pre-fetched registry results keyed `${ecosystem}:${name}` and `ctx.now` is injected. Checks put score in `Finding.points` (use `pointsOnFirst` so a check's points aren't double counted); `computeScore` caps each check at its weight. `extractDependencies` (core) tells the server which registry lookups to make. Test helpers: `tests/core/helpers.ts` (`pr`, `file`, `addPatch`).
+- Typosquat reference lists in `src/core/data/popular-packages.ts` are short (~100 npm/PyPI names); extend later, not exhaustive.
+- Secret test fixtures are assembled at runtime (`'AKIA' + ...`) so no real-looking token literal lives in the repo.
 - _(add: upstream quirks, flaky tests, environment issues, decisions that surprised you)_
 
 ## 8. Project facts  <!-- Phase 0/7 fill in; no secrets -->

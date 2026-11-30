@@ -1,8 +1,93 @@
-// Single home for weights, thresholds, flags. Core imports these as data (Phase 1).
-export const ENGINE_VERSION = '0.0.0';
+// Single home for weights, thresholds and flags. Core imports these as data.
+// Changing any weight/threshold/band => update METHODOLOGY.md in the same commit.
+export const ENGINE_VERSION = '0.1.0';
 
 export const env = {
   port: Number(process.env.PORT ?? 8787),
   storage: (process.env.STORAGE ?? 'memory') as 'memory' | 'gcp',
   metricsEnabled: (process.env.METRICS_ENABLED ?? 'true') !== 'false',
 };
+
+/** Maximum points each check can contribute to the 0-100 score. */
+export const WEIGHTS = {
+  C1: 20,
+  C2: 15,
+  C3: 15,
+  C4: 20,
+  C5: 25,
+  C6: 10,
+  C7: 15,
+  C8: 10,
+  C9: 5,
+  C10: 0,
+  C11: 5,
+  C12: 0,
+} as const;
+
+export const THRESHOLDS = {
+  /** C1: effective LOC (additions+deletions, noise excluded): 0 pts at/below free, linear to max at/above max. */
+  sizeFreeLoc: 200,
+  sizeMaxLoc: 2000,
+  /** C1: share of C1 weight reserved for the spread bonus. */
+  spreadBonusPts: 4,
+  spreadTopDirs: 5,
+  /** C2: test/source file ratio at or above which no points are given. */
+  testRatioOk: 0.5,
+  /** C3 points: 1-2 weakening events / 3 or more. */
+  weakeningLow: 10,
+  weakeningHigh: 15,
+  weakeningHighCount: 3,
+  /** C4 points. */
+  depNonexistentPts: 20,
+  depTyposquatPts: 15,
+  depNewPkgPts: 12,
+  depLowDownloadsPts: 6,
+  depNewPkgDays: 30,
+  depLowWeeklyDownloads: 100,
+  /** C5 points. */
+  secretHighPts: 25,
+  secretGenericPts: 10,
+  secretEntropyMin: 3.5,
+  /** C6: per distinct sensitive category. */
+  sensitivePerCategoryPts: 3,
+  /** C7 points per issue kind (summed, capped by weight). */
+  ciPullRequestTargetPts: 15,
+  ciCurlPipePts: 12,
+  ciPermissionsPts: 6,
+  ciUnpinnedPts: 4,
+  ciTouchedPts: 3,
+  /** C8 points per distinct pattern class. */
+  dangerousPerClassPts: 3,
+  lintDisableBurst: 3,
+  /** C9 points. */
+  lockfileMismatchPts: 5,
+  lockfileOnlyPts: 2,
+  /** C11 points. */
+  hygieneNoBodyPts: 2,
+  hygieneNoIssuePts: 1,
+  hygieneGiantCommitPts: 2,
+  hygieneGiantCommitLoc: 1000,
+  hygieneMixedPts: 2,
+  hygieneBodyMinChars: 20,
+  /** Review-first ranking. */
+  rankTop: 15,
+  top3ShareMinFiles: 6,
+} as const;
+
+export const BANDS = [
+  { name: 'Low', min: 0 },
+  { name: 'Moderate', min: 25 },
+  { name: 'High', min: 50 },
+  { name: 'Critical', min: 75 },
+] as const;
+
+/** A critical finding (nonexistent dependency, high-confidence secret) raises the score to at least this. */
+export const CRITICAL_FLOOR_SCORE = 50;
+
+export const FILE_RISK_SEVERITY_PTS = {
+  info: 0,
+  low: 1,
+  medium: 3,
+  high: 6,
+  critical: 10,
+} as const;
