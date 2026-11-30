@@ -1,13 +1,59 @@
 # bahu-pala (PR Risk Gate)
 
-Paste a public GitHub PR URL for a deterministic, explainable risk report, or a repo URL to triage all open PRs.
+Paste a public GitHub pull request URL and get a deterministic, explainable risk report: a score, a "review first" file ranking, findings with evidence (invented dependencies, leaked secrets, weakened tests, risky CI changes), and a reviewer checklist. No AI judges your PR. See [METHODOLOGY.md](METHODOLOGY.md) for every weight and threshold.
 
-> Status: under construction. Progress is tracked outside the repo; see `CLAUDE.md`.
+Live: https://bahu-pala-32odgqwzbq-uc.a.run.app
 
-## Develop
+## Run locally
 
 ```bash
 npm install
-npm run dev          # API on :8787 (memory storage) + Vite on :5180
+cp .env.example .env     # optional: add GITHUB_TOKEN (fine-grained, public read-only) for a higher GitHub rate limit
+npm run dev              # API :8787 (memory storage) + Vite :5180
 npm run lint && npm run typecheck && npm test
+npm run build && npm run size-check
 ```
+
+`STORAGE=memory` (default locally) needs no cloud credentials. `STORAGE=gcp` uses Firestore and Pub/Sub with Application Default Credentials.
+
+## Deploy
+
+Push to `main`: `.github/workflows/deploy.yml` runs the checks, builds the container on the runner, pushes it to Artifact Registry and deploys to Cloud Run (Workload Identity Federation, no stored keys). One-time GCP setup is `infra/bootstrap.sh` (see [infra/README.md](infra/README.md)). Verify a deployment:
+
+```bash
+scripts/smoke.sh https://<service-url> --bq
+```
+
+Notes: Cloud Run reserves `/healthz` (use `/health`). If your organization enforces Domain Restricted Sharing, public access needs the project-level override in `infra/org-policy-allow-public.yaml`.
+
+## Rotate a secret
+
+```bash
+openssl rand -hex 32 | gcloud secrets versions add SESSION_SECRET --project bahu-pala --data-file=-
+gcloud run services update bahu-pala --region us-central1 --project bahu-pala   # new revision picks up :latest
+```
+
+For `GITHUB_TOKEN`, create a new fine-grained read-only token and add it with `gcloud secrets versions add GITHUB_TOKEN --data-file=-`, then revoke the old one on GitHub.
+
+## Tear down
+
+`infra/teardown.sh` deletes the app's GCP resources (it asks you to type the project id). It leaves the project, billing and the Firestore database.
+
+## Add a check
+
+1. Create `src/core/checks/cNN-name.ts` exporting a `Check` (`run(input, ctx): Finding[]`, `requires: 'meta' | 'patch'`); put score in `Finding.points`.
+2. Register it in `src/core/checks/index.ts`; add its weight to `WEIGHTS` in `src/server/config.ts`.
+3. Add positive, negative and edge tests in `tests/core/`, and document the weight in `METHODOLOGY.md` (same commit).
+
+## Add a telemetry event
+
+1. Add the event and its prop shape to `CLIENT_EVENTS` in `src/server/metrics/events.ts`.
+2. Call `track('name', props)` from the UI handler (synchronous, never awaited).
+3. Extend `tests/server/telemetry.test.ts`. Server-only events are emitted with `deps.metrics.emit()` and are never accepted from clients.
+
+## Known gaps
+
+- Typosquat reference lists are short (about 100 names per ecosystem).
+- Not built yet: open-PR triage by repo URL, admin dashboard, reviewer comparison, home-page statistics.
+
+Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

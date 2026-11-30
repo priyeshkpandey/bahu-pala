@@ -41,7 +41,7 @@ Full layout, schemas, API: `02_IMPLEMENTATION_PLAN.md` §2–§5c.
 | API only                                    | `npm run dev:server`                                                            |
 | Production build                            | `npm run build` then `npm start`                                                |
 | Lint / typecheck / test                     | `npm run lint && npm run typecheck && npm test`                                 |
-| Bundle budgets                              | `npm run size-check` _(added in Phase 3)_                                       |
+| Bundle budgets (after build)                | `npm run size-check`                                                            |
 | Seed demo data                              | `npm run seed` _(added in Phase 5)_                                             |
 | Build container                             | `docker build -t bahu-pala .`                                                   |
 | Deploy                                      | merge to `main` → `.github/workflows/deploy.yml` (Workload Identity Federation) |
