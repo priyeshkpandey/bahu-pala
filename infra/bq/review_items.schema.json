@@ -1,0 +1,182 @@
+[
+  {
+    "name": "report_id",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "snapshot_ts",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "comment_count",
+    "type": "INT64",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "owner",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "repo",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "pr_number",
+    "type": "INT64",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "head_sha",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "pr_ai_authored",
+    "type": "BOOL",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ecosystem",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "pr_size_band",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "side",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "reviewer_class",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "reviewer_name",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "author_assoc",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "reviewer_present",
+    "type": "BOOL",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "check_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "category",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "covered",
+    "type": "BOOL",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "severity",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "path",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "line",
+    "type": "INT64",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "outdated",
+    "type": "BOOL",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "matched",
+    "type": "BOOL",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "match_confidence",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "quadrant",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "comment_url",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "body_len",
+    "type": "INT64",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "body_hash",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "item_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "engine_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "compare_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "method",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "llm_provider",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "llm_model",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "prompt_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "llm_confidence",
+    "type": "FLOAT64",
+    "mode": "NULLABLE"
+  }
+]

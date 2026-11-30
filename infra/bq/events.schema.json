@@ -1,0 +1,117 @@
+[
+  {
+    "name": "id",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "ts",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "ts_client",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "name",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "visitor_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "session_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "workflow_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "seq",
+    "type": "INT64",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "path",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "referrer_host",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "utm",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "tz",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "locale",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "device_class",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "browser",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "os",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "viewport",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "app_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "report_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "gpc",
+    "type": "BOOL",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "exp_stats",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "synthetic",
+    "type": "BOOL",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "props",
+    "type": "JSON",
+    "mode": "NULLABLE"
+  }
+]

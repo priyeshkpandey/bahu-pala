@@ -1,0 +1,110 @@
+# CLAUDE.md — bahu-pala / PR Risk Gate (repo guidance for Claude)
+
+> Keep it concise (target ≤ 250 lines): conventions and things to remember, not a changelog. Maintained per §9.
+
+## 1. Start every session here (resume protocol)
+
+1. Read the build tracker: `/Users/priyeshpandey/Documents/SoftwareTechSolutions/BUILD_TRACKER.md` — it is the source of truth for progress (current phase, next action, decisions, blockers, handoff notes).
+2. Read `/Users/priyeshpandey/Documents/SoftwareTechSolutions/BUILD_PROMPT.md` (requirements; wins over the plan on conflicts) and skim `02_IMPLEMENTATION_PLAN.md` for the phase you are on. `01_PLAN.md` explains product rationale.
+3. Verify reality: `git status`, `git log --oneline -10`, then `npm run lint && npm run typecheck && npm test`. If the tracker and the repo disagree, the **repo wins** — fix the tracker.
+4. After **every completed task**: tick the tracker checkbox, record commit hash + time, update its §1 "Next action", append to its Session Log. Before a session ends: overwrite its §10 Handoff Notes.
+5. DECIDE items (BUILD_PROMPT §14) → stop and ask the owner; record the answer in the tracker §5. Never silently pick.
+6. Time ceiling: 10 h total (plan ≈ 9 h 55 m); recompute the projection at each phase boundary. If projected to exceed → stop and ask before cutting scope.
+
+## 2. What this product is
+
+PR Risk Gate: paste a **public GitHub PR URL** → deterministic, explainable risk report; paste a **public repo URL** → triage queue of all open PRs (cheap GraphQL metadata triage + deep analysis on the top 10 / on click). Plus anonymous, aggressive-but-non-blocking usage telemetry, an admin-only analytics dashboard, and honest home-page social-proof stats with cold-start baselines.
+
+Origin: recurring pain point in 25 weekly industry reports ("AI-generated PRs outpace review"). Deterministic evidence in everything users see; LLMs only in the admin-only reviewer-comparison job.
+
+## 3. Stack & layout
+
+Node 22 + TypeScript strict · Hono on **Cloud Run** · **Firestore** (app state) · **Pub/Sub → BigQuery** subscription (events) · Secret Manager · Vite + TS frontend (no JS framework) styled with **Tabler (Bootstrap 5.3) via SCSS subset + PurgeCSS — never Tailwind** · ECharts (admin).
+
+```
+src/core/     pure analysis engine (no I/O): checks, score, triage, redact, render
+src/core/compare/  reviewer-comparison engine (taxonomy, adapters, match, quadrants)
+src/server/   Hono app, routes, integrations (GitHub REST/GraphQL, registries), metrics, store, analytics, stats
+src/web/      public SPA + admin SPA (lazy), telemetry client, styles (Tabler SCSS), components
+infra/        bootstrap.sh / teardown.sh, BigQuery schemas + SQL
+benchmark/    curated PR list + committed aggregate corpus stats
+scripts/      seed-fake-events, loadtest, smoke.sh, build-benchmark-corpus, size-check
+tests/        core, server, fixtures
+```
+Full layout, schemas, API: `02_IMPLEMENTATION_PLAN.md` §2–§5c.
+
+## 4. Commands  <!-- Phase 0 fills in exact commands; keep accurate -->
+
+| Task                                        | Command                                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------- |
+| Dev (API :8787 memory storage + Vite :5180) | `npm run dev`                                                                   |
+| API only                                    | `npm run dev:server`                                                            |
+| Production build                            | `npm run build` then `npm start`                                                |
+| Lint / typecheck / test                     | `npm run lint && npm run typecheck && npm test`                                 |
+| Bundle budgets                              | `npm run size-check` _(added in Phase 3)_                                       |
+| Seed demo data                              | `npm run seed` _(added in Phase 5)_                                             |
+| Build container                             | `docker build -t bahu-pala .`                                                   |
+| Deploy                                      | merge to `main` → `.github/workflows/deploy.yml` (Workload Identity Federation) |
+| Smoke test prod                             | `scripts/smoke.sh <url>`                                                        |
+
+## 5. Hard rules (never violate; details in BUILD_PROMPT §2–§3)
+
+- **Metrics never slow or break the user path.** `track()` is synchronous push-to-queue; server returns `204` first, publishes later; all metrics code in try/catch; perf guard test must stay green.
+- **Never persist diff content.** Store derived findings only; snippets ≤ 120 chars; **secrets masked** (first 4 chars + `…` + length). A test asserts a full secret never appears in any serialized output.
+- **No raw IP, no PII** in storage/events. IP-hash (daily salt + pepper) lives in memory for rate limiting only. Honor GPC/DNT.
+- **Public stats integrity:** never invent/pad numbers; baseline and live are never blended; sample size + window always shown; **never publish repo, owner, author, or package names** in public stats (phantom-package names are admin-only — slopsquatting risk).
+- **Admin is invisible:** `/admin*`, `/api/admin/*`, `/internal/*` return **404** to unauthorized callers; admin matched by numeric GitHub id; CSRF on non-GET.
+- **SSRF-proof input:** only parse `github.com/{owner}/{repo}[/pull/N|/pulls]`; build `api.github.com` requests from parsed parts; owner/repo go to GraphQL as **variables**.
+- **XSS:** untrusted strings (PR titles, branches, authors, file paths) rendered with `textContent` only.
+- **Reviewer comparison (admin-only):** never store review-comment text or human reviewer logins (derived fields only; AI product names are fine). "Missed by reviewer X" counts only on PRs where X actually reviewed; outdated comments and `weak` matches stay out of headline numbers; adapters come from real fixtures, never remembered formats; matching is deterministic (no LLM).
+- **Public repos only.** Never accept or store user GitHub tokens.
+- **LLM only in the admin-only reviewer-comparison background job** (Anthropic `claude-haiku-5-5` + lightweight Fireworks models, via the `CompareLLM` router). **Never** in the public analysis path, reports, triage, or public stats. Heuristic fallback must always work with no provider keys; every compared item is stamped `method/provider/model/prompt_version`; code enforces location facts; comment text is untrusted data (injection tests) and never persisted; budgets + kill-switch; verify model IDs/params against live docs, never memory.
+- **No Tailwind / no Tailwind-based kits.** Tabler only; import SCSS partials selectively; budgets: public JS ≤ 60 KB gz, CSS target ≤ 40 KB (hard 60 KB).
+- **Secrets only in Secret Manager / GitHub Actions secrets.** Never in repo, logs, reports, or the tracker.
+- **Cost guardrails:** `max-instances=3`, billing alert $10, `maximum_bytes_billed` on every BigQuery query, parameterized SQL only.
+- **Triage ≠ verdict:** triage score is metadata-only and labeled so; triage rows never feed public stats S1–S9.
+
+## 6. Conventions
+
+- **Language/style:** TS strict, no `any` without a comment; Biome for lint/format; named exports; small pure functions; no premature abstraction beyond `Store`, `EventSink`, `Analytics`, `Summarizer`.
+- **Core engine:** pure functions only (inject registry results); every check = one file in `core/checks/` exporting `run(input, ctx): Finding[]`, tagged `requires: 'meta' | 'patch'`; weights/thresholds live **only** in `src/server/config.ts`; **changing any weight/threshold/band ⇒ update `METHODOLOGY.md` in the same commit**.
+- **Findings:** `{checkId, severity, file?, line?, title, evidence(≤120, redacted), whyItMatters, whatToVerify}`. AI-authorship (C10) is informational and non-shaming; never adds score.
+- **Errors:** stable codes (`INVALID_URL, NOT_A_PR, NOT_A_REPO, NOT_FOUND_OR_PRIVATE, RATE_LIMITED, TOO_MANY_SCANS, GITHUB_RATE_LIMITED, SCAN_BUDGET_LOW, UPSTREAM_ERROR`); shape `{error:{code,message,retry_after?}}`; never leak stack traces.
+- **Telemetry:** new UI control ⇒ new event in the catalog (`01_PLAN.md` §5.1) + zod allowlist entry + test. Event ids are client ULIDs (BigQuery `events_dedup` handles at-least-once). `synthetic=true` for admin/smoke/seed traffic.
+- **Data:** BigQuery `events` partitioned by day, 90-day expiry; Firestore for small keyed state; queries parameterized with byte caps.
+- **Tests:** fixtures in `tests/fixtures`; unit tests for every check (positive/negative/edge); integration tests use memory `Store`/`EventSink`; `STORAGE=memory` must keep working without any cloud credentials.
+- **Git:** one phase/feature per PR or commit group; small diffs; Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`); never commit secrets, `.env`, or files > 1 MB of data.
+- **Frontend:** prefer Tabler classes over custom CSS (≤ 5 KB custom); both light and dark must work (`data-bs-theme`); severity uses colour **and** text/icon; fonts self-hosted; icons from generated sprite; CSP stays `'self'` (+ GitHub avatars).
+- **Docs:** user-visible behavior or rubric changes ⇒ README / METHODOLOGY updated in the same PR. Third-party licenses ⇒ `THIRD_PARTY_NOTICES.md`.
+
+## 7. Gotchas & things to remember  <!-- append as discovered; this is the most valuable section -->
+
+- Cloud Run needs `--no-cpu-throttling` for post-response metric flushes; `SIGTERM` handler must flush the buffer (≤ 8 s).
+- Pub/Sub is at-least-once: always query `events_dedup`, never `events` raw, for counts.
+- GitHub GraphQL returns file lists without patches ⇒ patch-dependent checks (C3, C4-resolve, C5, C8, C7-content) can't run in triage. Large PRs: files capped (300 REST / 100 per PR in GraphQL) ⇒ `partial: true`.
+- Review-bot comment formats (CodeRabbit/Copilot/Gemini badges, walkthrough comments) change over time — adapters must be backed by fixtures in `tests/fixtures/reviews/`; unknown bots surface in the admin classifier.
+- LLM providers: Haiku 5.5 rejects non-default `temperature/top_p/top_k` and assistant prefill (400) and has no server-side refusal fallback; Fireworks `json_schema` mode disables reasoning output and silently ignores unsupported `pattern`s — handle both in the adapters and bake-off.
+- Free tiers: Firestore 50k reads / 20k writes per day; BigQuery 1 TB queries / 10 GB storage per month — check Cost view before launch pushes.
+- **Naming:** product/project is `bahu-pala` (plan docs say `prgate`; map `prgate-*` → `bahu-pala-*`). BigQuery dataset is `bahu_pala` (BQ forbids hyphens).
+- **Local ports:** the owner's machine runs other projects on 5173 and 8080, so this repo uses API **8787** and Vite **5180** (`strictPort`). Never `pkill -f vite`/`tsx` by pattern; kill only PIDs you started.
+- **TS setup:** TypeScript 7, `module: NodeNext`, imports use explicit `.ts` extensions (`allowImportingTsExtensions` for typecheck; `rewriteRelativeImportExtensions` for `tsconfig.build.json`). Biome 2 handles lint + format (`npm run format` to fix).
+- Local Node may be newer than 22 (engines `>=22`); CI and the container use 22.
+- _(add: upstream quirks, flaky tests, environment issues, decisions that surprised you)_
+
+## 8. Project facts  <!-- Phase 0/7 fill in; no secrets -->
+
+| Item                    | Value                                                  |
+| ----------------------- | ------------------------------------------------------ |
+| Product name            | bahu-pala (PR Risk Gate)                               |
+| GCP project / region    | bahu-pala / us-central1                                |
+| Cloud Run service / URL | _TBD (Phase 7)_                                        |
+| Admin                   | GitHub OAuth allow-list (secret `ADMIN_GITHUB_LOGINS`) |
+| Engine version          | `ENGINE_VERSION` in `src/server/config.ts`             |
+
+## 9. Maintaining this file (mandatory)
+
+- **Update CLAUDE.md in the same commit** whenever you: add/rename a command, adopt or change a convention, discover a gotcha, add a hard rule, change layout/stack, or make a decision future sessions must know.
+- Keep it **concise and current**: merge duplicates, delete stale/wrong lines, move long explanations to `README.md`/`METHODOLOGY.md` and link them. Don't duplicate the tracker's progress/status or the spec docs — link them.
+- **Do not** put secrets, tokens, personal data, or per-session chatter here.
+- At the end of each phase and at session end, re-read this file and fix anything that no longer matches the repo.
+- If a convention here conflicts with an owner instruction, follow the owner and update this file.
