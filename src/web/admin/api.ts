@@ -3,6 +3,9 @@ export interface Range {
   to: string;
   synthetic: boolean;
   device?: string;
+  /** Reviewer comparison audit filters. */
+  cls?: string;
+  quadrant?: string;
 }
 export interface ViewResponse {
   view: string;
@@ -30,6 +33,8 @@ const qs = (r: Range & { name?: string }) =>
     to: r.to,
     synthetic: String(r.synthetic),
     ...(r.device ? { device: r.device } : {}),
+    ...(r.cls ? { cls: r.cls } : {}),
+    ...(r.quadrant ? { quadrant: r.quadrant } : {}),
     ...(r.name ? { name: r.name } : {}),
   }).toString();
 
@@ -65,3 +70,17 @@ export async function exportCsv(r: Range, name: string): Promise<Blob> {
   if (!res.ok) throw new Error(`${res.status}`);
   return res.blob();
 }
+
+export const getCalibration = async () =>
+  (await (
+    await fetch('/api/admin/compare/calibration', { credentials: 'same-origin' })
+  ).json()) as {
+    match: { n: number; precision: number | null };
+    category: { n: number; precision: number | null };
+    finding_truth: { n: number; precision: number | null };
+    min_n_for_ratios: number;
+  };
+export const putLabel = (item_id: string, label_type: string, value: string) =>
+  send('/api/admin/compare/label', { item_id, label_type, value });
+export const classifyBot = (login: string, cls: 'ai_reviewer' | 'other_bot', product?: string) =>
+  send('/api/admin/compare/bot-class', { login, class: cls, product });

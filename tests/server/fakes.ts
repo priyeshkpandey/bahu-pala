@@ -127,3 +127,54 @@ export const post = (app: ReturnType<typeof createApp>, url: string, ip = '1.1.1
     headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
     body: JSON.stringify({ url }),
   });
+
+/** Serves a captured review fixture (tests/fixtures/reviews) as a full fake GitHub PR incl. reviews and comments. */
+export function serveReviewFixture(
+  net: FakeNet,
+  owner: string,
+  repo: string,
+  n: number,
+  fixtureFile: string,
+  opts: { commentCount?: number } = {},
+) {
+  const raw = JSON.parse(
+    readFileSync(new URL(`../fixtures/reviews/${fixtureFile}.json`, import.meta.url), 'utf8'),
+  );
+  const base = `/repos/${owner}/${repo}`;
+  const pull = {
+    number: n,
+    title: raw.pull.title,
+    body: raw.pull.body,
+    user: raw.pull.user,
+    head: raw.pull.head,
+    base: raw.pull.base,
+    draft: false,
+    changed_files: raw.files.length,
+    comments: opts.commentCount !== undefined ? opts.commentCount : raw.pull.comments,
+    review_comments: opts.commentCount !== undefined ? 0 : raw.pull.review_comments,
+  };
+  net.github.set(`${base}/pulls/${n}`, () => json(pull, { etag: `"p${pull.comments}"` }));
+  net.github.set(`${base}/pulls/${n}/files?per_page=100&page=1`, () => json(raw.files));
+  net.github.set(`${base}/pulls/${n}/commits?per_page=100`, () =>
+    json(
+      raw.commits.map((c: any) => ({ sha: 'x', commit: { message: c.message }, author: c.author })),
+    ),
+  );
+  net.github.set(`${base}/pulls/${n}/reviews?per_page=100&page=1`, () =>
+    json(
+      raw.reviews.map((r: any) => ({
+        id: r.id,
+        user: r.user,
+        state: r.state,
+        body: r.body,
+        commit_id: r.commit_id,
+        author_association: r.author_association,
+      })),
+    ),
+  );
+  net.github.set(`${base}/pulls/${n}/comments?per_page=100&page=1`, () =>
+    json(raw.inline.map((i: any) => ({ ...i, user: i.user }))),
+  );
+  net.github.set(`${base}/issues/${n}/comments?per_page=100&page=1`, () => json(raw.issue));
+  return raw;
+}

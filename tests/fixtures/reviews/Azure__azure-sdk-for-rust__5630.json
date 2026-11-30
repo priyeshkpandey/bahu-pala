@@ -1,0 +1,386 @@
+{
+  "source": "Azure/azure-sdk-for-rust#5630",
+  "pull": {
+    "number": 5630,
+    "title": "Add UTC timestamps to Cosmos diagnostics",
+    "body": "Fixes #5601\n\nDiagnostics previously exposed durations without absolute timestamps, making it\ndifficult to correlate operations and retries with service incidents.\n\n- Add UTC operation and attempt start times and event timestamps, using one\n  wall-clock anchor per operation and existing monotonic offsets.\n- Preserve operation start in Detailed, Summary, and size-truncated Summary\n  output; include attempt starts in Summary's region first/last records and\n  retain timestamp ranges for compacted retry runs.\n- Expose `DiagnosticsContext::start_time()`, `RequestDiagnostics::start_time()`,\n  and `RequestEvent::timestamp_utc()` as `SystemTime` getters.\n- Update deterministic and pipeline regression coverage, documentation,\n  changelogs, and generated API files. Existing monotonic durations and\n  OpenTelemetry span construction remain unchanged.\n\n## Diagnostics before and after\n\nIllustrative, shortened Detailed JSON. The `+` lines are new; removing those lines\ngives the previous shape. Unchanged metadata is omitted.\n\n```diff\n {\n+  \"start_time_utc\": \"2026-11-19T17:00:00.000Z\",\n   \"total_duration_ms\": 1100,\n   \"request_count\": 2,\n   \"requests\": [\n     {\n+      \"start_time_utc\": \"2026-11-19T17:00:00.000Z\",\n       \"duration_ms\": 100,\n       \"events\": [\n         {\n+          \"timestamp_utc\": \"2026-11-19T17:00:00.003Z\",\n           \"event_type\": \"transport_start\"\n         }\n       ]\n     },\n     {\n+      \"start_time_utc\": \"2026-11-19T17:00:01.000Z\",\n       \"duration_ms\": 100\n     }\n   ]\n }\n```\n\nThe timestamps locate the operation in UTC and expose the one-second separation\nbetween attempt starts, which attempt durations alone did not show. JSON uses\nRFC 3339 UTC with three fractional-second digits, truncating rather than rounding;\nthe getters preserve captured precision. Formatting remains lazy and cached.\n\nSummary remains compact: it includes the operation start, each region's first\nand last attempt starts, and any compacted-run timestamp ranges, rather than\nevery attempt or event. Size-truncated Summary retains the operation start.\n\n## Validation\n\n- Both Cosmos crates passed all-feature tests, doctests, all-target/all-feature\n  clippy, and documentation builds.\n- API regeneration/check and changed-package analysis passed.\n- Independent deep review found no blocking defects; its two documentation\n  recommendations are incorporated.\n",
+    "user": {
+      "login": "human-1",
+      "type": "User"
+    },
+    "head": {
+      "sha": "15f38a6ed06ea8c95d5af0e1efd2e9338435ec58",
+      "ref": "tvaron3-automatic-carnival"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "comments": 10,
+    "review_comments": 4,
+    "changed_files": 11,
+    "draft": false
+  },
+  "files": [
+    {
+      "filename": "sdk/cosmos/azure_data_cosmos/CHANGELOG.md",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 0,
+      "patch": "@@ -4,6 +4,7 @@\n \n ### Features Added\n \n+- Added UTC timestamps to diagnostics JSON and `DiagnosticsContext::start_time()` for correlating operations with service incidents. ([#5630](https://github.com/Azure/azure-sdk-for-rust/pull/5630))\n - Added cross-partition `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `GROUP BY`, and distinct-count queries using `COUNT` over a `DISTINCT` subquery; grouped results support live paging, but aggregates and groups do not support external continuation tokens. ([#5541](https://github.com/Azure/azure-sdk-for-rust/pull/5541))\n - Added SQL filter predicates to unstable PATCH instruction payloads for atomic conditional server-side PATCH execution. ([#5572](https://github.com/Azure/azure-sdk-for-rust/pull/5572))\n - Added `DiagnosticsContext::clone_with_status` to copy diagnostics with an updated operation status while preserving request history. ([#5385](https://github.com/Azure/azure-sdk-for-rust/pull/5385))"
+    },
+    {
+      "filename": "sdk/cosmos/azure_data_cosmos/api.md",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 0,
+      "patch": "@@ -599,6 +599,7 @@ pub mod diagnostics {\n         pub fn requests(&self) -> Arc<Vec<RequestDiagnostics>>;\n         pub fn responded_regions(&self) -> Vec<&Region>;\n         pub fn retained_request_count(&self) -> usize;\n+        pub fn start_time(&self) -> SystemTime;\n         pub fn status(&self) -> Option<&CosmosStatus>;\n         pub fn threshold_breach_for(&self, thresholds: &DiagnosticsThresholds, operation_name: Option<&str>) -> Option<ThresholdBreach>;\n         pub fn to_json_string(&self, verbosity: Option<DiagnosticsVerbosity>) -> &str;"
+    },
+    {
+      "filename": "sdk/cosmos/azure_data_cosmos_driver/CHANGELOG.md",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 0,
+      "patch": "@@ -4,6 +4,7 @@\n \n ### Features Added\n \n+- Added UTC timestamps to operation, attempt, and event diagnostics, with `SystemTime` getters and timestamp ranges for compacted retry runs. ([#5630](https://github.com/Azure/azure-sdk-for-rust/pull/5630))\n - Added in-memory emulator service-style aggregate, GROUP BY, and canonical distinct-count plans and split-safe partition partials for account-free testing of the production query pipeline. ([#5552](https://github.com/Azure/azure-sdk-for-rust/pull/5552))\n - Added client-side merging of cross-partition aggregates, `GROUP BY`, and distinct counts from native or Gateway query plans, preserving live iteration and split recovery without introducing a retained-state memory cap. ([#5541](https://github.com/Azure/azure-sdk-for-rust/pull/5541))\n - Added server-side PATCH filter predicates to `PatchInstructions` through the standard `condition` request envelope, with explicit rejection when execution resolves to client-side read-modify-write. ([#5572](https://github.com/Azure/azure-sdk-for-rust/pull/5572))"
+    },
+    {
+      "filename": "sdk/cosmos/azure_data_cosmos_driver/api.md",
+      "status": "modified",
+      "additions": 7,
+      "deletions": 0,
+      "patch": "@@ -183,6 +183,10 @@ pub mod diagnostics {\n         pub status: crate::models::CosmosStatus,\n         pub execution_context: super::diagnostics_context::ExecutionContext,\n         pub count: usize,\n+        #[serde(serialize_with = \"serialize_utc\")]\n+        pub first_start_time_utc: std::time::SystemTime,\n+        #[serde(serialize_with = \"serialize_utc\")]\n+        pub last_start_time_utc: std::time::SystemTime,\n         pub total_request_charge: crate::models::RequestCharge,\n         pub min_duration_ms: u64,\n         pub max_duration_ms: u64,\n@@ -229,6 +233,7 @@ pub mod diagnostics {\n         pub fn requests(&self) -> Arc<Vec<RequestDiagnostics>>;\n         pub fn responded_regions(&self) -> Vec<&Region>;\n         pub fn retained_request_count(&self) -> usize;\n+        pub fn start_time(&self) -> SystemTime;\n         pub fn status(&self) -> Option<&CosmosStatus>;\n         pub fn threshold_breach_for(&self, thresholds: &DiagnosticsThresholds, operation_name: Option<&str>) -> Option<ThresholdBreach>;\n         pub fn to_json_string(&self, verbosity: Option<DiagnosticsVerbosity>) -> &str;\n@@ -309,6 +314,7 @@ pub mod diagnostics {\n         pub fn request_sent(&self) -> RequestSentStatus;\n         pub fn server_duration_ms(&self) -> Option<f64>;\n         pub fn session_token(&self) -> Option<&str>;\n+        pub fn start_time(&self) -> SystemTime;\n         pub fn started_at(&self) -> Instant;\n         pub fn status(&self) -> &CosmosStatus;\n         pub fn timed_out(&self) -> bool;\n@@ -327,6 +333,7 @@ pub mod diagnostics {\n         pub fn event_type(&self) -> &RequestEventType;\n         pub fn new(event_type: RequestEventType) -> Self;\n         pub fn timestamp(&self) -> Instant;\n+        pub fn timestamp_utc(&self) -> SystemTime;\n         pub fn with_details<impl Into<String>: Into<String>>(self, details: impl Into<String>) -> Self;\n         pub fn with_duration(event_type: RequestEventType, duration: Duration) -> Self;\n     }"
+    },
+    {
+      "filename": "sdk/cosmos/azure_data_cosmos_driver/src/diagnostics/compaction.rs",
+      "status": "modified",
+      "additions": 19,
+      "deletions": 2,
+      "patch": "@@ -33,11 +33,13 @@\n //! out while the operation is in flight. The bound is on the finalized serialized\n //! artifact, not on live mid-operation memory.\n \n-use std::collections::HashMap;\n+use std::{collections::HashMap, time::SystemTime};\n \n use serde::Serialize;\n \n-use super::diagnostics_context::{percentile_sorted, ExecutionContext, RequestDiagnostics};\n+use super::diagnostics_context::{\n+    percentile_sorted, serialize_utc, ExecutionContext, RequestDiagnostics,\n+};\n use crate::models::{CosmosStatus, RequestCharge};\n use crate::options::Region;\n \n@@ -112,6 +114,12 @@ pub struct CompactedRun {\n     pub execution_context: ExecutionContext,\n     /// Number of attempts in the run.\n     pub count: usize,\n+    /// Earliest captured UTC start time among the attempts represented by this run.\n+    #[serde(serialize_with = \"serialize_utc\")]\n+    pub first_start_time_utc: SystemTime,\n+    /// Latest captured UTC start time among the attempts represented by this run.\n+    #[serde(serialize_with = \"serialize_utc\")]\n+    pub last_start_time_utc: SystemTime,\n     /// Total request charge (RU) across the run.\n     pub total_request_charge: RequestCharge,\n     /// Minimum per-attempt duration in the run, in milliseconds.\n@@ -280,6 +288,8 @@ fn combine_runs(into: &mut CompactedRun, from: CompactedRun) {\n             / total as u128) as u64;\n     }\n     into.count = total;\n+    into.first_start_time_utc = into.first_start_time_utc.min(from.first_start_time_utc);\n+    into.last_start_time_utc = into.last_start_time_utc.max(from.last_start_time_utc);\n     into.total_request_charge = into.total_request_charge + from.total_request_charge;\n     into.min_duration_ms = into.min_duration_ms.min(from.min_duration_ms);\n     into.max_duration_ms = into.max_duration_ms.max(from.max_duration_ms);\n@@ -292,12 +302,19 @@ fn compacted_run(reqs: &[&RequestDiagnostics]) -> CompactedRun {\n     durations.sort_unstable();\n     let total_request_charge: RequestCharge = reqs.iter().map(|r| r.request_charge()).sum();\n     let first = reqs[0];\n+    let (first_start_time_utc, last_start_time_utc) =\n+        reqs.iter().map(|request| request.start_time()).fold(\n+            (first.start_time(), first.start_time()),\n+            |(first, last), time| (first.min(time), last.max(time)),\n+        );\n     CompactedRun {\n         region: first.region().map(|r| r.as_str().to_string()),\n         endpoint: first.endpoint().to_string(),\n         status: *first.status(),\n         execution_context: first.execution_context(),\n         count,\n+        first_start_time_utc,\n+        last_start_time_utc,\n         total_request_charge,\n         min_duration_ms: durations.first().copied().unwrap_or(0),\n         max_duration_ms: durations.last().copied().unwrap_or(0),"
+    },
+    {
+      "filename": "sdk/cosmos/azure_data_cosmos_driver/src/diagnostics/diagnostics_context.rs",
+      "status": "modified",
+      "additions": 457,
+      "deletions": 17,
+      "patch": "@@ -17,15 +17,66 @@ use crate::{\n     system::CpuMemoryMonitor,\n };\n use azure_core::http::StatusCode;\n-use serde::Serialize;\n+use serde::{ser::Error as _, Serialize, Serializer};\n use std::{\n     collections::HashMap,\n     sync::{Arc, Mutex, OnceLock},\n-    time::{Duration, Instant},\n+    time::{Duration, Instant, SystemTime},\n };\n+use time::{macros::format_description, OffsetDateTime};\n \n use super::compaction::{compact_requests, merge_carried_runs, CompactedRun, CompactionInfo};\n \n+#[derive(Clone, Copy, Debug)]\n+struct ClockAnchor {\n+    instant: Instant,\n+    system_time: SystemTime,\n+}\n+\n+impl ClockAnchor {\n+    fn now() -> Self {\n+        Self {\n+            instant: Instant::now(),\n+            system_time: SystemTime::now(),\n+        }\n+    }\n+\n+    fn system_time_at(self, instant: Instant) -> SystemTime {\n+        let timestamp = if instant >= self.instant {\n+            self.system_time.checked_add(instant - self.instant)\n+        } else {\n+            self.system_time.checked_sub(self.instant - instant)\n+        };\n+        match timestamp {\n+            Some(timestamp) => timestamp,\n+            None => panic!(\"diagnostics clock offset is outside the SystemTime range\"),\n+        }\n+    }\n+}\n+\n+pub(super) fn serialize_utc<S: Serializer>(\n+    timestamp: &SystemTime,\n+    serializer: S,\n+) -> Result<S::Ok, S::Error> {\n+    let nanos = match timestamp.duration_since(SystemTime::UNIX_EPOCH) {\n+        Ok(duration) => duration.as_nanos() as i128,\n+        Err(error) => -(error.duration().as_nanos() as i128),\n+    };\n+    let timestamp = OffsetDateTime::from_unix_timestamp_nanos(nanos).map_err(S::Error::custom)?;\n+    if !(0..=9999).contains(&timestamp.year()) {\n+        return Err(S::Error::custom(\n+            \"diagnostics timestamp year is outside the RFC 3339 range\",\n+        ));\n+    }\n+    // cspell:ignore subsecond\n+    let formatted = timestamp\n+        .format(format_description!(\n+            \"[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z\"\n+        ))\n+        .map_err(S::Error::custom)?;\n+    serializer.serialize_str(&formatted)\n+}\n+\n // =============================================================================\n // Threshold breach classification\n // =============================================================================\n@@ -470,6 +521,9 @@ pub struct RequestDiagnostics {\n     #[serde(skip)]\n     started_at: Instant,\n \n+    #[serde(serialize_with = \"serialize_utc\")]\n+    start_time_utc: SystemTime,\n+\n     /// When this request completed (response received or error).\n     #[serde(skip)]\n     pub(crate) completed_at: Option<Instant>,\n@@ -518,14 +572,16 @@ pub struct RequestDiagnostics {\n \n impl RequestDiagnostics {\n     /// Creates a new request diagnostics entry for a request being started.\n-    pub(crate) fn new(\n+    fn new(\n         execution_context: ExecutionContext,\n         pipeline_type: PipelineKind,\n         transport_security: TransportSecurity,\n         transport_kind: TransportKind,\n    "
+    },
+    {
+      "filename": "sdk/cosmos/azure_data_cosmos_driver/src/diagnostics/request_diagnostics_builder.rs",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 4,
+      "patch": "@@ -5,8 +5,8 @@\n use crate::fault_injection::FaultInjectionEvaluation;\n use crate::{\n     diagnostics::{\n-        DiagnosticsContextBuilder, FailedTransportShardDiagnostics, RequestEvent, RequestHandle,\n-        RequestSentStatus, TransportShardDiagnostics,\n+        DiagnosticsContextBuilder, FailedTransportShardDiagnostics, RequestEventType,\n+        RequestHandle, RequestSentStatus, TransportShardDiagnostics,\n     },\n     models::{CosmosResponseHeaders, CosmosStatus},\n };\n@@ -25,8 +25,8 @@ impl<'a> RequestDiagnosticsBuilder<'a> {\n     }\n \n     /// Appends an event to this request's timeline.\n-    pub fn add_event(&mut self, event: RequestEvent) {\n-        self.context.add_event(self.handle, event);\n+    pub fn record_event(&mut self, event_type: RequestEventType, details: Option<String>) {\n+        self.context.record_event(self.handle, event_type, details);\n     }\n \n     /// Records response metadata and completes this request."
+    },
+    {
+      "filename": "sdk/cosmos/azure_data_cosmos_driver/src/pipeline/transport/diagnostics.rs",
+      "status": "modified",
+      "additions": 11,
+      "deletions": 13,
+      "patch": "@@ -13,8 +13,7 @@ use super::{\n };\n use crate::{\n     diagnostics::{\n-        DiagnosticsContextBuilder, RequestDiagnosticsBuilder, RequestEvent, RequestEventType,\n-        RequestSentStatus,\n+        DiagnosticsContextBuilder, RequestDiagnosticsBuilder, RequestEventType, RequestSentStatus,\n     },\n     driver,\n };\n@@ -37,8 +36,9 @@ pub(super) fn start_attempt<'a>(\n     );\n     let mut diagnostics = RequestDiagnosticsBuilder::new(handle, diagnostics);\n     if let Some(reason) = request.routing_fallback {\n-        diagnostics.add_event(\n-            RequestEvent::new(RequestEventType::RoutingFallback).with_details(reason.as_str()),\n+        diagnostics.record_event(\n+            RequestEventType::RoutingFallback,\n+            Some(reason.as_str().to_owned()),\n         );\n     }\n     for failed in progress.failed_shards.iter().cloned() {\n@@ -54,7 +54,7 @@ pub(super) fn start_attempt<'a>(\n // Inline the thin event adapter.\n #[inline(always)]\n pub(super) fn start_transport(diagnostics: &mut RequestDiagnosticsBuilder<'_>) {\n-    diagnostics.add_event(RequestEvent::new(RequestEventType::TransportStart));\n+    diagnostics.record_event(RequestEventType::TransportStart, None);\n }\n \n /// Records a completed dispatch's shard and, for responses, its headers-received event before decoding.\n@@ -63,7 +63,7 @@ pub(super) fn record_dispatch(\n     diagnostics: &mut RequestDiagnosticsBuilder<'_>,\n ) {\n     if dispatch.result.is_ok() {\n-        diagnostics.add_event(RequestEvent::new(RequestEventType::ResponseHeadersReceived));\n+        diagnostics.record_event(RequestEventType::ResponseHeadersReceived, None);\n     }\n     if let Some(shard) = dispatch.shard_diagnostics.clone() {\n         diagnostics.set_transport_shard(shard);\n@@ -111,17 +111,15 @@ pub(super) fn complete_attempt(\n         } => {\n             let details = driver::error_chain_summary(error);\n             if failed_after_headers {\n-                diagnostics.add_event(RequestEvent::new(RequestEventType::ResponseHeadersReceived));\n+                diagnostics.record_event(RequestEventType::ResponseHeadersReceived, None);\n             }\n-            diagnostics.add_event(\n-                RequestEvent::new(RequestEventType::TransportFailed).with_details(details.clone()),\n-            );\n+            diagnostics.record_event(RequestEventType::TransportFailed, Some(details.clone()));\n             diagnostics.fail_transport_request(details, *request_sent, *status);\n         }\n         TransportOutcome::DeadlineExceeded { .. } => {\n-            diagnostics.add_event(\n-                RequestEvent::new(RequestEventType::TransportFailed)\n-                    .with_details(\"end-to-end operation timeout exceeded\"),\n+            diagnostics.record_event(\n+                RequestEventType::TransportFailed,\n+                Some(\"end-to-end operation timeout exceeded\".to_owned()),\n             );\n             diagnostics.timeout_request();\n         }"
+    },
+    {
+      "filename": "sdk/cosmos/azure_data_cosmos_driver/src/pipeline/transport/tests/diagnostics.rs",
+      "status": "modified",
+      "additions": 10,
+      "deletions": 0,
+      "patch": "@@ -183,6 +183,16 @@ async fn completion_records_events_in_wire_order() {\n         assert_eq!(completed.requests().len(), 1);\n         let record = &completed.requests()[0];\n         assert!(record.is_completed());\n+        assert!(record.start_time() >= completed.start_time());\n+        for event in record.events() {\n+            let wall_elapsed = event\n+                .timestamp_utc()\n+                .duration_since(record.start_time())\n+                .unwrap();\n+            let monotonic_elapsed = event.timestamp().duration_since(record.started_at());\n+            // Windows SystemTime arithmetic has 100 ns precision.\n+            assert!(wall_elapsed.abs_diff(monotonic_elapsed) <= Duration::from_nanos(100));\n+        }\n         assert_eq!(\n             record\n                 .events()"
+    },
+    {
+      "filename": "sdk/cosmos/azure_data_cosmos_driver/tests/in_memory_emulator_tests/error_diagnostics.rs",
+      "status": "modified",
+      "additions": 30,
+      "deletions": 3,
+      "patch": "@@ -12,16 +12,18 @@\n //! `error.with_diagnostics(diagnostics.complete())` call at the abort site\n //! would silently regress observability for every failed operation.\n \n-use std::sync::Arc;\n+use std::{\n+    sync::Arc,\n+    time::{Duration, SystemTime},\n+};\n \n use azure_core::http::Url;\n \n use azure_data_cosmos_driver::in_memory_emulator::{\n     ConsistencyLevel, InMemoryEmulatorHttpClient, VirtualAccountConfig, VirtualRegion,\n };\n use azure_data_cosmos_driver::models::{AccountReference, CosmosOperation, DatabaseReference};\n-use azure_data_cosmos_driver::options::DriverOptions;\n-use azure_data_cosmos_driver::options::OperationOptions;\n+use azure_data_cosmos_driver::options::{DiagnosticsVerbosity, DriverOptions, OperationOptions};\n \n const GATEWAY_URL: &str = \"https://eastus.emulator.local\";\n \n@@ -67,6 +69,7 @@ async fn aborted_operation_error_carries_operation_diagnostics() {\n \n     let db_ref = DatabaseReference::from_name(driver.account().clone(), \"nonexistent\".to_string());\n \n+    let before = SystemTime::now();\n     let err = driver\n         .execute_operation(\n             CosmosOperation::read_database(db_ref),\n@@ -79,6 +82,30 @@ async fn aborted_operation_error_carries_operation_diagnostics() {\n         .diagnostics()\n         .expect(\"aborted operation error must carry the operation's DiagnosticsContext\");\n \n+    assert!(diagnostics.start_time() >= before);\n+    assert!(diagnostics.start_time() <= SystemTime::now());\n+    let json: serde_json::Value =\n+        serde_json::from_str(diagnostics.to_json_string(Some(DiagnosticsVerbosity::Detailed)))\n+            .unwrap();\n+    assert!(json[\"start_time_utc\"].as_str().unwrap().ends_with('Z'));\n+    for (request, json) in diagnostics\n+        .requests()\n+        .iter()\n+        .zip(json[\"requests\"].as_array().unwrap())\n+    {\n+        assert!(request.start_time() >= diagnostics.start_time());\n+        assert!(json[\"start_time_utc\"].as_str().unwrap().ends_with('Z'));\n+        for event in request.events() {\n+            let wall_elapsed = event\n+                .timestamp_utc()\n+                .duration_since(request.start_time())\n+                .unwrap();\n+            let monotonic_elapsed = event.timestamp().duration_since(request.started_at());\n+            // Windows SystemTime arithmetic has 100 ns precision.\n+            assert!(wall_elapsed.abs_diff(monotonic_elapsed) <= Duration::from_nanos(100));\n+        }\n+    }\n+\n     // A default/empty `DiagnosticsContext` would have zero per-request\n     // entries and a placeholder activity id. The real operation\n     // diagnostics minted by `execute_operation_pipeline` records at"
+    },
+    {
+      "filename": "sdk/cosmos/docs/specs/0018-diagnostics-contract.md",
+      "status": "modified",
+      "additions": 37,
+      "deletions": 2,
+      "patch": "@@ -54,8 +54,8 @@ implying everything already exists:\n - **[WS4c]** — the upstream span-backdating trait additions to `typespec_client_core` +\n   `azure_core_opentelemetry`, shipped as the **separate** core-crate PR #4784 (not in this PR).\n - **[WS7]** — the deferred, OFF-by-default append-only **capture engine** (salvaged from the\n-  closed PR #4619): the `event.rs` `Span`/`Attr` model, the encode path, and the per-op /\n-  per-attempt wall-clock capture optimization. Not in this PR.\n+  closed PR #4619): the `event.rs` `Span`/`Attr` model and the encode path. The UTC timestamp\n+  contract below is implemented independently of this deferred engine.\n - **[design]** — a surface this contract sketches that is **not yet implemented** (e.g. the\n   SDK-facing `DiagnosticsLevel { Minimal, Standard, Full }`, which maps onto the [main]\n   `DiagnosticsVerbosity`).\n@@ -240,6 +240,41 @@ logged/traced and peg the CPU:\n Materialization is **explicit, lazy, and per-representation**: each is paid only when a handler\n asks for it, so the expensive JSON step is never paid on a metrics-only or span-only path.\n \n+### 6.1 UTC timestamps\n+\n+The string representation emits RFC 3339 UTC timestamps with fixed millisecond precision:\n+\n+| Record | Timestamp fields |\n+| --- | --- |\n+| Operation, including Summary and size-truncated Summary | `start_time_utc` |\n+| Detailed attempt and Summary region first/last attempt | `start_time_utc` |\n+| Detailed request event | `timestamp_utc` |\n+| Compacted retry-run rollup | `first_start_time_utc`, `last_start_time_utc` |\n+\n+`DiagnosticsContext::start_time()`, `RequestDiagnostics::start_time()`, and\n+`RequestEvent::timestamp_utc()` return the captured `SystemTime` without the JSON precision\n+reduction. Existing `Instant` getters and monotonic duration measurements remain unchanged.\n+\n+The driver captures one `(Instant, SystemTime)` anchor per operation and derives attempt\n+and event times from their monotonic offsets. Hedge legs share the parent's anchor.\n+Standalone public event constructors capture their own wall-clock time. Timestamps are\n+stored before emission; formatting remains lazy and serialization never reads the clock.\n+\n+UTC accuracy depends on the host's clock synchronization. Later clock adjustments don't\n+change captured timestamps, but separately captured operations can observe different clock\n+adjustments. Aggregates preserve each source's timestamps and use the start of the earliest\n+source by monotonic time. Their duration remains the sum of source durations, not the\n+wall-clock interval from first start to final completion.\n+\n+Compacted runs retain the minimum and maximum captured UTC attempt starts, including\n+attempts omitted from the retained record list. Merged rollups preserve these extrema.\n+Timestamp fields don't participate in grouping keys. Existing byte/record caps and\n+omission markers still apply; the truncated Summary keeps the operation start without\n+reintroducing run arrays. Summary doesn't expand to"
+    }
+  ],
+  "commits": [
+    {
+      "message": "Add UTC timestamps to Cosmos diagnostics\n\nDiagnostics only reported monotonic durations, so operations, retries, and\ntransport events could not be correlated with service-side logs or incident\ntimelines. Each operation now captures one wall-clock anchor and derives\nattempt and event timestamps from existing monotonic offsets, keeping them\nconsistent without extra clock reads per event.\n\n- diagnostics_context.rs: add operation/attempt start times and event\n  timestamps, public SystemTime getters, and RFC 3339 UTC JSON fields in\n  Detailed, Summary, and truncated Summary output.\n- compaction.rs: keep first/last attempt start times for compacted runs.\n- request_diagnostics_builder.rs, transport/diagnostics.rs: record events\n  through the operation clock anchor.\n- Tests: cover timestamp ordering, hedging, compaction, and JSON output.\n- api.md, CHANGELOG.md, 0018-diagnostics-contract.md: document the new\n  public getters and the timestamp contract.\n\nFixes Azure/azure-sdk-for-rust#5601\n\nCo-authored-by: Copilot App <email@example.invalid>",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "Link Cosmos diagnostics changelog entries to PR\n\nCo-authored-by: Copilot App <email@example.invalid>",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "Merge latest main into diagnostics timestamps\n\nCo-authored-by: Copilot App <email@example.invalid>",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "Merge latest Azure main into diagnostics timestamps\n\nCo-authored-by: Copilot App <email@example.invalid>",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "Merge Azure main into diagnostics timestamps\n\nInclude the upstream Cosmos live-test fixes before rerunning weekly CI. The diagnostics patch is unchanged.\n\nCo-authored-by: Copilot App <email@example.invalid>",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    }
+  ],
+  "reviews": [
+    {
+      "id": 6024691540,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "9915d875f8200b24b8148c90e0ad634057f09a5f",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6024720031,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "9915d875f8200b24b8148c90e0ad634057f09a5f",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6024722077,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "APPROVED",
+      "body": "LGTM",
+      "commit_id": "9915d875f8200b24b8148c90e0ad634057f09a5f",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6026983731,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "9915d875f8200b24b8148c90e0ad634057f09a5f",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6026990090,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "9915d875f8200b24b8148c90e0ad634057f09a5f",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6030100964,
+      "user": {
+        "login": "copilot-pull-request-reviewer[bot]",
+        "type": "Bot"
+      },
+      "state": "COMMENTED",
+      "body": "<!-- ccr-overview-v2 -->\n\n### 🟢 Approval recommended\n\nThe review reports no active issues with the UTC diagnostics timestamp changes.\n\n**No open issues** 🎉\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nAdds UTC timestamps to Cosmos diagnostics so operations, retries, and events can be correlated with service incidents, addressing #5601 while preserving monotonic duration measurements and lazy JSON formatting.\n\n**Changes:**\n- Adds operation and attempt `start_time()` getters and an event `timestamp_utc()` getter returning `SystemTime`.\n- Includes timestamps in Detailed and Summary JSON, preserves operation starts in truncated output, and retains time ranges for compacted retries.\n- Adds timestamp regression coverage and updates the diagnostics contract, changelogs, and API snapshots.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| `sdk/​cosmos/​docs/​specs/​0018-diagnostics-contract.md` | Defines timestamp capture, formatting, and retention guarantees. |\r\n| `sdk/​cosmos/​azure_data_cosmos/​CHANGELOG.md` | Records customer-facing diagnostics additions. |\r\n| `sdk/​cosmos/​azure_data_cosmos/​api.md` | Exposes the operation start-time getter. |\r\n| `sdk/​cosmos/​azure_data_cosmos_driver/​tests/​in_memory_emulator_tests/​error_diagnostics.rs` | Checks timestamps on failed-operation diagnostics. |\r\n| `sdk/​cosmos/​azure_data_cosmos_driver/​src/​pipeline/​transport/​tests/​diagnostics.rs` | Checks event timestamps against monotonic offsets. |\r\n| `sdk/​cosmos/​azure_data_cosmos_driver/​src/​pipeline/​transport/​diagnostics.rs` | Routes transport events through anchored timestamp capture. |\r\n| `sdk/​cosmos/​azure_data_cosmos_driver/​src/​diagnostics/​request_diagnostics_builder.rs` | Adapts request event recording to use the context anchor. |\r\n| `sdk/​cosmos/​azure_data_cosmos_driver/​src/​diagnostics/​diagnostics_context.rs` | Implements timestamp capture, getters, serialization, preservation, and tests. |\r\n| `sdk/​cosmos/​azure_data_cosmos_driver/​src/​diagnostics/​compaction.rs` | Preserves earliest and latest attempt timestamps in retry rollups. |\r\n| `sdk/​cosmos/​azure_data_cosmos_driver/​CHANGELOG.md` | Records driver timestamp APIs and compacted ranges. |\r\n| `sdk/​cosmos/​azure_data_cosmos_driver/​api.md` | Records new timestamp getters and rollup fields. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+      "commit_id": "adeafd080969964c93668cebefeb0d2a8b8e31d5",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6117375176,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "APPROVED",
+      "body": "LGTM",
+      "commit_id": "15f38a6ed06ea8c95d5af0e1efd2e9338435ec58",
+      "author_association": "MEMBER"
+    }
+  ],
+  "inline": [
+    {
+      "id": 4668185348,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "sdk/cosmos/azure_data_cosmos_driver/api.md",
+      "line": 335,
+      "original_line": 335,
+      "position": 30,
+      "commit_id": "15f38a6ed06ea8c95d5af0e1efd2e9338435ec58",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#discussion_r4668185348",
+      "body": "Do we really want to keep both?"
+    },
+    {
+      "id": 4668207315,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "sdk/cosmos/azure_data_cosmos_driver/src/diagnostics/diagnostics_context.rs",
+      "line": 1104,
+      "original_line": 1104,
+      "position": 137,
+      "commit_id": "15f38a6ed06ea8c95d5af0e1efd2e9338435ec58",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#discussion_r4668207315",
+      "body": "Do we still need this?"
+    },
+    {
+      "id": 4669988068,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "sdk/cosmos/azure_data_cosmos_driver/api.md",
+      "line": 335,
+      "original_line": 335,
+      "position": 30,
+      "commit_id": "15f38a6ed06ea8c95d5af0e1efd2e9338435ec58",
+      "in_reply_to_id": 4668185348,
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#discussion_r4669988068",
+      "body": "Yes. `timestamp()` returns a monotonic `Instant` for elapsed-time measurements and preserves the existing public API. `timestamp_utc()` provides wall-clock `SystemTime` for correlating diagnostics with service logs; the two values serve different purposes.\n\n<sub>🤖 AI-authored reply via <a href=\"https://eng.ms/docs/agency/cli/agency-finish-pr\">Agency Finish PR</a>.</sub>"
+    },
+    {
+      "id": 4669993510,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "sdk/cosmos/azure_data_cosmos_driver/src/diagnostics/diagnostics_context.rs",
+      "line": 1104,
+      "original_line": 1104,
+      "position": 137,
+      "commit_id": "15f38a6ed06ea8c95d5af0e1efd2e9338435ec58",
+      "in_reply_to_id": 4668207315,
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#discussion_r4669993510",
+      "body": "Yes. The `Instant` is still needed for `timestamp()` and monotonic elapsed-time calculations; it cannot be replaced by `SystemTime`, which may move with wall-clock adjustments. UTC is stored separately for diagnostics correlation.\n\n<sub>🤖 AI-authored reply via <a href=\"https://eng.ms/docs/agency/cli/agency-finish-pr\">Agency Finish PR</a>.</sub>"
+    }
+  ],
+  "issue": [
+    {
+      "id": 7017798233,
+      "user": {
+        "login": "azure-sdk-automation[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#issuecomment-7017798233",
+      "body": "<!-- api-review-hub:working-review:instructions -->\nThe `sdk-api-review-ready` label cannot create a review PR for this working PR because its branch is in a fork repository. Prefer a working branch in the registered upstream repository, or reach out to the ARH maintainers for help. Fork reviews are supported through the Azure SDK CLI (`azsdk apireview create`), but the fork requires its own ARH registration and the review PR is created in the fork rather than the upstream repository."
+    },
+    {
+      "id": 7017804843,
+      "user": {
+        "login": "azure-pipelines[bot]",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#issuecomment-7017804843",
+      "body": "<!-- AzurePipelinesStatusComment -->\n<samp>\nAzure Pipelines:<br>\r\nSuccessfully started running 1 pipeline(s).<br>\r\n2 pipeline(s) were filtered out due to trigger conditions.<br>\r\nThere may be pipelines that require an authorized user to comment /azp run to run.<br>\r\n\n</samp>"
+    },
+    {
+      "id": 7018754655,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#issuecomment-7018754655",
+      "body": "/azp run rust - cosmos - weekly"
+    },
+    {
+      "id": 7018776911,
+      "user": {
+        "login": "azure-pipelines[bot]",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#issuecomment-7018776911",
+      "body": "<samp>\nAzure Pipelines:<br>\r\nSuccessfully started running 1 pipeline(s).<br>\r\n\n</samp>"
+    },
+    {
+      "id": 7115771750,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#issuecomment-7115771750",
+      "body": "/azp run rust - cosmos - weekly"
+    },
+    {
+      "id": 7115784942,
+      "user": {
+        "login": "azure-pipelines[bot]",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#issuecomment-7115784942",
+      "body": "<samp>\nAzure Pipelines:<br>\r\nSuccessfully started running 1 pipeline(s).<br>\r\n\n</samp>"
+    },
+    {
+      "id": 7163626027,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#issuecomment-7163626027",
+      "body": "/azp run rust - cosmos - weekly\n\n<sub>🤖 AI-authored reply via <a href=\"https://eng.ms/docs/agency/cli/agency-finish-pr\">Agency Finish PR</a>.</sub>"
+    },
+    {
+      "id": 7163629250,
+      "user": {
+        "login": "azure-pipelines[bot]",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#issuecomment-7163629250",
+      "body": "<samp>\nNo pipelines are associated with this pull request.<br>\r\n\n</samp>"
+    },
+    {
+      "id": 7163650853,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#issuecomment-7163650853",
+      "body": "/azp run rust - cosmos - weekly"
+    },
+    {
+      "id": 7163666822,
+      "user": {
+        "login": "azure-pipelines[bot]",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "html_url": "https://github.com/Azure/azure-sdk-for-rust/pull/5630#issuecomment-7163666822",
+      "body": "<samp>\nAzure Pipelines:<br>\r\nSuccessfully started running 1 pipeline(s).<br>\r\n\n</samp>"
+    }
+  ]
+}

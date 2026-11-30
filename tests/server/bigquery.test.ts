@@ -77,7 +77,7 @@ describe('BigQueryAnalytics', () => {
     for (const [name, def] of Object.entries(QUERIES)) {
       const used = [...def.sql.matchAll(/@(\w+)/g)].map((m) => m[1]);
       for (const u of used) expect(Object.keys(def.params), `${name} uses @${u}`).toContain(u);
-      expect(def.sql, name).not.toMatch(/\$\{(?!EVENTS|EVENTS_DEDUP|ROLLUPS)/);
+      expect(def.sql, name).not.toMatch(/\$\{(?!EVENTS|EVENTS_DEDUP|ROLLUPS|REVIEW_LATEST)/);
     }
   });
 });

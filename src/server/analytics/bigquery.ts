@@ -30,6 +30,7 @@ export class BigQueryAnalytics implements Analytics {
       '${EVENTS}': t('events'),
       '${EVENTS_DEDUP}': t('events_dedup'),
       '${ROLLUPS}': t('daily_rollups'),
+      '${REVIEW_LATEST}': t('review_items_latest'),
     };
     for (const [name, def] of Object.entries(QUERIES)) {
       let s = def.sql;

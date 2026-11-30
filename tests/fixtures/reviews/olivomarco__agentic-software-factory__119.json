@@ -1,0 +1,247 @@
+{
+  "source": "olivomarco/agentic-software-factory#119",
+  "pull": {
+    "number": 119,
+    "title": "feat(presets): add Node + TypeScript preset",
+    "body": "The preset catalogue (#88) needs a Node + TypeScript starting point that the Foundations session can render. This adds `.github/factory/presets/node-typescript/`, built from the `node` preset. It touches only preset data and the catalogue test, with no app module, dependency or API change.\n\n**Door:** two-way\n\n- **Manifest**\n  - `testFile` is unchanged from `node`, so it already matches `.test.ts` and `.spec.ts`.\n  - `sensitive` adds `^tsconfig(\\..+)?\\.json$` to the package files.\n  - `test` is `npx tsc --noEmit && npm test`.\n  - `testOne` is `node --experimental-strip-types --test {file}`, so a single `.ts` test runs without a build.\n  - The dev container image is `typescript-node:22`.\n  - The architecture shape is \"Layered Node app compiled by tsc\". It uses the same layers as `node` and allows dev dependencies only.\n  - `invariantsTest` is `backend/architecture.test.js`.\n- **Stack files**\n  - `ci.yml` runs `npx tsc --noEmit` before `npm test`.\n  - The bootstrap script comment, the two `*.instructions.md` files and `CODING_STANDARDS.md` are rewritten for TypeScript: strict mode, no `any`, no `@ts-ignore`, dev dependencies only.\n  - `copilot-setup-steps.yml` is unchanged from `node`.\n- **Invariants test**\n  - `backend/architecture.test.js` is plain JS and reads the `.ts` sources, so it runs without a compile step.\n  - The layer, purity and `process.env` rules are unchanged.\n  - The import check also accepts ESM `from \"...\"` imports.\n  - The zero-dependency rule becomes: no runtime `dependencies`, and `typescript` must be in `devDependencies`.\n- **Catalogue test**\n  - A new spot check runs the manifest through `policy.cjs`'s `stackRules`.\n  - It asserts that `x.test.ts` is a test, `src/x.ts` is not, and `tsconfig.json` is sensitive.\n  - It also asserts that the preset's `ci.yml` contains `tsc --noEmit`.\n\n```js\nconst rules = stackRules(manifest);\nrules.testFile.test(\"x.test.ts\");                       // true\nrules.testFile.test(\"src/x.ts\");                        // false\nrules.sensitive.some((r) => r.test(\"tsconfig.json\"));   // true\n```\n\nThe preset's own files are not run in this repo's CI, as the issue states.\n\n<!-- START COPILOT CODING AGENT SUFFIX -->\n\n- Fixes #109",
+    "user": {
+      "login": "human-1",
+      "type": "User"
+    },
+    "head": {
+      "sha": "6ed4828e1107880f15e1928e3eebbc4f3dcaa126",
+      "ref": "copilot/add-node-typescript-preset"
+    },
+    "base": {
+      "ref": "factory/spec-88"
+    },
+    "comments": 6,
+    "review_comments": 3,
+    "changed_files": 10,
+    "draft": false
+  },
+  "files": [
+    {
+      "filename": ".github/factory/presets.test.cjs",
+      "status": "modified",
+      "additions": 9,
+      "deletions": 0,
+      "patch": "@@ -52,6 +52,15 @@ test(\"preset node: files match the repo and the manifest matches stack.json\", ()\n   assert.deepStrictEqual(manifest.codeqlLanguages, [\"javascript-typescript\", \"actions\"]);\n });\n \n+test(\"preset node-typescript: stackRules treat .test.ts as a test and tsconfig.json as sensitive\", () => {\n+  const manifest = JSON.parse(read(path.join(presets, \"node-typescript\", \"manifest.json\")));\n+  const rules = require(\"./policy.cjs\").stackRules(manifest);\n+  assert.ok(rules.testFile.test(\"x.test.ts\"));\n+  assert.ok(!rules.testFile.test(\"src/x.ts\"));\n+  assert.ok(rules.sensitive.some((r) => r.test(\"tsconfig.json\")));\n+  assert.match(read(path.join(presets, \"node-typescript\", \".github/workflows/ci.yml\")).toString(), /tsc --noEmit/);\n+});\n+\n test(\"constitution profiles: strict is the root file, prototype keeps its articles\", () => {\n   const strict = path.join(presets, \"constitution\", \"strict.md\");\n   const prototype = path.join(presets, \"constitution\", \"prototype.md\");"
+    },
+    {
+      "filename": ".github/factory/presets/node-typescript/.devcontainer/devcontainer.json",
+      "status": "added",
+      "additions": 35,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,35 @@\n+{\n+  \"name\": \"Software factory\",\n+  \"image\": \"mcr.microsoft.com/devcontainers/typescript-node:22\",\n+  \"features\": {\n+    \"ghcr.io/devcontainers/features/github-cli:1\": {}\n+  },\n+  \"containerEnv\": {\n+    \"FACTORY_INSTALL_COPILOT_CLI\": \"true\"\n+  },\n+  // Same setup as the cloud agent (copilot-setup-steps.yml) and CI.\n+  \"postCreateCommand\": \"bash scripts/bootstrap.sh\",\n+  // Reviewers land on a running app: a Codespace opened from a pull request\n+  // starts the app on that branch.\n+  \"postAttachCommand\": {\n+    \"app\": \"npm start\"\n+  },\n+  \"forwardPorts\": [3000],\n+  \"portsAttributes\": {\n+    \"3000\": {\n+      \"label\": \"Todo app\",\n+      \"onAutoForward\": \"openPreview\"\n+    }\n+  },\n+  \"customizations\": {\n+    \"codespaces\": {\n+      \"openFiles\": [\"docs/factory.md\"]\n+    },\n+    \"vscode\": {\n+      \"extensions\": [\"GitHub.copilot-chat\", \"GitHub.vscode-pull-request-github\"]\n+    }\n+  },\n+  \"hostRequirements\": {\n+    \"cpus\": 2\n+  }\n+}"
+    },
+    {
+      "filename": ".github/factory/presets/node-typescript/.github/instructions/backend.instructions.md",
+      "status": "added",
+      "additions": 10,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,10 @@\n+---\n+applyTo: \"backend/**\"\n+---\n+\n+- Routes live under `/api/` and return JSON, following the `/api/todos` and `/api/todos/:id` shape.\n+- Errors return `{ \"error\": \"<message>\" }` with 400 invalid input, 404 missing resource, 405 wrong method.\n+- Validate and trim input; reject empty or wrong-typed values with 400.\n+- Never echo internal error messages or stack traces to clients.\n+- Type request and response bodies; no `any`. `tsc --noEmit` must pass.\n+- Each new endpoint has tests for the success case and at least one error case."
+    },
+    {
+      "filename": ".github/factory/presets/node-typescript/.github/instructions/frontend.instructions.md",
+      "status": "added",
+      "additions": 9,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,9 @@\n+---\n+applyTo: \"frontend/**\"\n+---\n+\n+- Build DOM with `createElement` and `textContent`; never put user data in `innerHTML`.\n+- Keep pure logic in `frontend/logic.ts` with unit tests; `app.ts` only wires the DOM and calls the API.\n+- Controls need visible text or an accessible label; text/background contrast must meet WCAG AA (4.5:1).\n+- No `any` and no `@ts-ignore`; `tsc --noEmit` must pass.\n+- Styling goes in `frontend/styles.css`, not inline `style` attributes."
+    },
+    {
+      "filename": ".github/factory/presets/node-typescript/.github/workflows/ci.yml",
+      "status": "added",
+      "additions": 30,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,30 @@\n+name: CI\n+\n+on:\n+  pull_request:\n+  push:\n+    branches: [main]\n+\n+permissions:\n+  contents: read\n+\n+jobs:\n+  test:\n+    runs-on: ubuntu-latest\n+    steps:\n+      - uses: actions/checkout@v4\n+      - uses: actions/setup-node@v4\n+        with:\n+          node-version: \"22\"\n+      - run: bash scripts/bootstrap.sh\n+      - run: npx tsc --noEmit\n+      - run: npm test\n+\n+  factory:\n+    runs-on: ubuntu-latest\n+    steps:\n+      - uses: actions/checkout@v4\n+      - uses: actions/setup-node@v4\n+        with:\n+          node-version: \"22\"\n+      - run: node --test \".github/factory/*.test.cjs\" \".github/extensions/factory-cockpit/*.test.mjs\""
+    },
+    {
+      "filename": ".github/factory/presets/node-typescript/.github/workflows/copilot-setup-steps.yml",
+      "status": "added",
+      "additions": 23,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,23 @@\n+name: Copilot Setup Steps\n+\n+# Prepares the cloud agent's environment\n+\n+on:\n+  workflow_dispatch:\n+  push:\n+    paths: [.github/workflows/copilot-setup-steps.yml, scripts/bootstrap.sh]\n+  pull_request:\n+    paths: [.github/workflows/copilot-setup-steps.yml, scripts/bootstrap.sh]\n+\n+jobs:\n+  copilot-setup-steps:\n+    runs-on: ubuntu-latest\n+    permissions:\n+      contents: read\n+    steps:\n+      - uses: actions/checkout@v4\n+      - uses: actions/setup-node@v4\n+        with:\n+          node-version: \"22\"\n+      # Shared with the dev container (Codespaces) and CI.\n+      - run: bash scripts/bootstrap.sh"
+    },
+    {
+      "filename": ".github/factory/presets/node-typescript/CODING_STANDARDS.md",
+      "status": "added",
+      "additions": 36,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,36 @@\n+# Coding standards\n+\n+How a line of code is written. Each rule is a yes/no check, and reviews cite it by heading. Where code goes and which boundaries it keeps is in `ARCHITECTURE.md`; the principles behind both are in `CONSTITUTION.md`.\n+\n+## Tests\n+\n+- Every behavior change adds or updates a test next to the code (`*.test.ts`).\n+- Each new API endpoint has tests for the success case and at least one error case.\n+- Each test creates its own data and passes in any order.\n+\n+## Backend API\n+\n+- Routes live under `/api/` and return JSON.\n+- Errors return `{ \"error\": \"<fixed message>\" }` with the correct status: 400 invalid input, 404 missing resource, 405 wrong method. Internal messages and stack traces stay on the server.\n+- Validate and trim request input before using it. Reject empty or wrong-typed values with 400.\n+- New routes follow the existing REST shape (`/api/todos`, `/api/todos/:id`).\n+\n+## Frontend\n+\n+- Build DOM with `createElement` and `textContent`. Never put user data in `innerHTML`.\n+- Interactive controls are accessible: buttons and inputs have visible text or an accessible label, and text and background colors keep a readable contrast (WCAG AA, 4.5:1).\n+- Styling goes in `frontend/styles.css`; elements carry no inline `style` attributes.\n+\n+## Code style\n+\n+- TypeScript with `strict` on, compiled by `tsc`. No `any`, no `@ts-ignore`; `tsc --noEmit` passes.\n+- Dependencies are dev dependencies only (compiler, type packages); runtime code uses `node:` modules.\n+- Use `const` by default, strict equality, and early returns over deep nesting.\n+- Functions do one thing and are short enough to read without scrolling.\n+- Comment only where the code is not self-explanatory. Delete dead and commented-out code.\n+- Committed code logs only what `ARCHITECTURE.md` Cross-cutting concerns asks for; debugging output is removed.\n+\n+## Security\n+\n+- User input reaches no `eval`, `Function` or shell execution.\n+- Input validation stays at least as strict as before the change."
+    },
+    {
+      "filename": ".github/factory/presets/node-typescript/backend/architecture.test.js",
+      "status": "added",
+      "additions": 44,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,44 @@\n+// Checks the scriptable rules in ARCHITECTURE.md.\n+const test = require(\"node:test\");\n+const assert = require(\"node:assert\");\n+const fs = require(\"node:fs\");\n+const path = require(\"node:path\");\n+\n+const root = path.join(__dirname, \"..\");\n+const read = (file) => fs.readFileSync(path.join(root, file), \"utf8\");\n+const sources = (dir) =>\n+  fs\n+    .readdirSync(path.join(root, dir))\n+    .filter((f) => f.endsWith(\".ts\") && !f.endsWith(\".test.ts\"))\n+    .map((f) => `${dir}/${f}`);\n+\n+test(\"Layers: frontend never references backend\", () => {\n+  for (const file of [...sources(\"frontend\"), \"frontend/index.html\"]) {\n+    assert.doesNotMatch(read(file), /backend\\//, file);\n+  }\n+});\n+\n+test(\"Layers: logic.js is pure\", () => {\n+  assert.doesNotMatch(read(\"frontend/logic.ts\"), /\\b(document|window|fetch)\\b/);\n+});\n+\n+test(\"Runtime and deployment: only server.ts reads process.env\", () => {\n+  for (const file of [...sources(\"backend\"), ...sources(\"frontend\")]) {\n+    if (file === \"backend/server.ts\") continue;\n+    assert.doesNotMatch(read(file), /process\\.env/, file);\n+  }\n+});\n+\n+test(\"Invariants: backend requires only node: modules and relative paths\", () => {\n+  for (const file of sources(\"backend\")) {\n+    for (const [, spec] of read(file).matchAll(/(?:require\\(|from\\s+)[\"']([^\"']+)[\"']\\)?/g)) {\n+      assert.match(spec, /^(node:|\\.\\.?\\/)/, `${file} requires ${spec}`);\n+    }\n+  }\n+});\n+\n+test(\"Invariants: no runtime dependencies, tsc is a dev dependency\", () => {\n+  const pkg = JSON.parse(read(\"package.json\"));\n+  assert.deepStrictEqual(pkg.dependencies ?? {}, {});\n+  assert.ok(pkg.devDependencies?.typescript, \"typescript in devDependencies\");\n+});"
+    },
+    {
+      "filename": ".github/factory/presets/node-typescript/manifest.json",
+      "status": "added",
+      "additions": 32,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,32 @@\n+{\n+  \"testFile\": \"(^|/)(tests?|__tests__|src/test)/|\\\\.(test|spec)\\\\.[cm]?[jt]sx?$\",\n+  \"test\": \"npx tsc --noEmit && npm test\",\n+  \"testOne\": \"node --experimental-strip-types --test {file}\",\n+  \"sensitive\": [\n+    \"^package(-lock)?\\\\.json$\",\n+    \"^tsconfig(\\\\..+)?\\\\.json$\"\n+  ],\n+  \"start\": \"npm start\",\n+  \"setupAction\": \"actions/setup-node@v4\",\n+  \"install\": \"npm install\",\n+  \"codeqlLanguages\": [\n+    \"javascript-typescript\",\n+    \"actions\"\n+  ],\n+  \"devcontainerImage\": \"mcr.microsoft.com/devcontainers/typescript-node:22\",\n+  \"architecture\": {\n+    \"name\": \"Layered Node app compiled by tsc, dev dependencies only\",\n+    \"layers\": \"backend: server → app → store; frontend: app → logic; compiled by tsc; runtime dependencies none, dev dependencies allowed\"\n+  },\n+  \"invariantsTest\": \"backend/architecture.test.js\",\n+  \"files\": [\n+    \".github/workflows/copilot-setup-steps.yml\",\n+    \".github/workflows/ci.yml\",\n+    \"scripts/bootstrap.sh\",\n+    \".devcontainer/devcontainer.json\",\n+    \".github/instructions/backend.instructions.md\",\n+    \".github/instructions/frontend.instructions.md\",\n+    \"CODING_STANDARDS.md\",\n+    \"backend/architecture.test.js\"\n+  ]\n+}"
+    },
+    {
+      "filename": ".github/factory/presets/node-typescript/scripts/bootstrap.sh",
+      "status": "added",
+      "additions": 24,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,24 @@\n+#!/usr/bin/env bash\n+# One environment for humans, the cloud agent and CI: the dev container\n+# (postCreateCommand), copilot-setup-steps.yml and ci.yml all run this script,\n+# so a Codespace behaves like the agent's runner. Keep it idempotent.\n+set -euo pipefail\n+cd \"$(dirname \"$0\")/..\"\n+\n+node_major=$(node -p 'process.versions.node.split(\".\")[0]')\n+if [ \"$node_major\" -lt 22 ]; then\n+  echo \"Node 22+ is required (found $(node -v))\" >&2\n+  exit 1\n+fi\n+\n+# Runtime code has no dependencies; TypeScript and type packages are dev\n+# dependencies, installed here from the lockfile.\n+if [ -f package-lock.json ]; then\n+  npm ci --no-audit --no-fund\n+fi\n+\n+# Interactive environments (Codespaces) also get the Copilot CLI, which loads\n+# the factory cockpit from .github/extensions.\n+if [ \"${FACTORY_INSTALL_COPILOT_CLI:-false}\" = \"true\" ] && ! command -v copilot >/dev/null; then\n+  npm install -g @github/copilot --no-audit --no-fund\n+fi"
+    }
+  ],
+  "commits": [
+    {
+      "message": "Initial plan",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "Apply remaining changes\n\nCo-authored-by: copilot-swe-agent[bot] <email@example.invalid>",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    }
+  ],
+  "reviews": [
+    {
+      "id": 6117246057,
+      "user": {
+        "login": "copilot-pull-request-reviewer[bot]",
+        "type": "Bot"
+      },
+      "state": "COMMENTED",
+      "body": "<!-- ccr-overview-v2 -->\n\n### 🟡 Changes recommended\n\nThe TypeScript preset cannot run tests using the advertised compiled-layout imports, its dependency guard misses side-effect and dynamic imports, and its production-code filter incorrectly includes supported .spec.ts tests.\n\n<details open>\n<summary><strong>3 open issues</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Environment rule does not exclude .spec.ts files](https://github.com/human-1/agentic-software-factory/pull/119#discussion_r4743003369) · New\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Import guard misses side-effect and dynamic imports](https://github.com/human-1/agentic-software-factory/pull/119#discussion_r4743003418) · New\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Native type stripping cannot resolve .js imports to .ts sources](https://github.com/human-1/agentic-software-factory/pull/119#discussion_r4743003469) · New\n</details>\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nAdds a Node + TypeScript option to the preset catalogue for the Foundations session to render. It builds on the Node preset without changing application code, dependencies, or APIs.\n\n**Changes:**\n- Adds a manifest with TypeScript test commands, sensitive configuration paths, and a layered architecture.\n- Provides TypeScript-oriented setup files, coding guidance, and architecture checks.\n- Extends catalogue tests to check TypeScript test detection, configuration sensitivity, and the CI type-check step.\n\nVerification used isolated checks; the full project test suite was not run.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| `.github/​factory/​presets/​node-typescript/​scripts/​bootstrap.sh` | Copies Node bootstrap behavior; updates the dependency comment. |\r\n| `.github/​factory/​presets/​node-typescript/​manifest.json` | Defines commands, architecture, sensitive paths, and rendered files. |\r\n| `.github/​factory/​presets/​node-typescript/​CODING_STANDARDS.md` | Sets strict TypeScript and dev-only dependency rules. |\r\n| `.github/​factory/​presets/​node-typescript/​backend/​architecture.test.js` | Adapts architecture checks to TypeScript sources and dependency rules. |\r\n| `.github/​factory/​presets/​node-typescript/​.github/​workflows/​copilot-setup-steps.yml` | Copies the Node 22 agent setup workflow. |\r\n| `.github/​factory/​presets/​node-typescript/​.github/​workflows/​ci.yml` | Adds type checking before application tests. |\r\n| `.github/​factory/​presets/​node-typescript/​.github/​instructions/​frontend.instructions.md` | Adds TypeScript frontend guidance. |\r\n| `.github/​factory/​presets/​node-typescript/​.github/​instructions/​backend.instructions.md` | Adds backend typing and type-check guidance. |\r\n| `.github/​factory/​presets/​node-typescript/​.devcontainer/​devcontainer.json` | Selects the TypeScript Node 22 container image. |\r\n| `.github/​factory/​presets.test.cjs` | Adds TypeScript preset spot checks. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+      "commit_id": "6ed4828e1107880f15e1928e3eebbc4f3dcaa126",
+      "author_association": "NONE"
+    },
+    {
+      "id": 6117279998,
+      "user": {
+        "login": "github-actions[bot]",
+        "type": "Bot"
+      },
+      "state": "COMMENTED",
+      "body": "## Acceptance review (#109)\n\n| Criterion | Verdict | Where |\n| --- | --- | --- |\n| `presets/node-typescript/` exists; catalogue test passes with every required manifest field present and valid | met | `.github/factory/presets/node-typescript/manifest.json:1`, `.github/factory/presets.test.cjs:23` |\n| Manifest names architecture shape (Node layers compiled by `tsc`, dev deps allowed) and invariants test; file exists | met | `.github/factory/presets/node-typescript/manifest.json:17`, `.github/factory/presets/node-typescript/backend/architecture.test.js:1` |\n| Through `stackRules`, `x.test.ts` is a test and `tsconfig.json` is sensitive | met | `.github/factory/presets.test.cjs:55` |\n| Preset `ci.yml` runs a type-check step | met | `.github/factory/presets/node-typescript/.github/workflows/ci.yml:20` |\n| `node --test \".github/factory/*.test.cjs\"` and `npm test` pass | met | CI `factory` and `test` jobs green on `6ed4828` |\n\n**Possible**\n\n- `architecture.test.js:21` test name still says \"logic.js is pure\" while it checks `frontend/logic.ts`.\n\n> Generated by [Acceptance review](https://github.com/human-1/agentic-software-factory/actions/runs/46474474011) · copilot · opus55 · \\~49 AIC · ⌖ \\~36 AIC · ⊞ 5.1K\n\n<!-- gh-aw-agentic-workflow: Acceptance review, engine: copilot, model: claude-opus-5.5, id: 46474474011, workflow_id: acceptance, run: https://github.com/human-1/agentic-software-factory/actions/runs/46474474011 -->\n\n[gh-aw-workflow-call-id]: # \"human-1%2Fagentic-software-factory%2Facceptance\"",
+      "commit_id": "6ed4828e1107880f15e1928e3eebbc4f3dcaa126",
+      "author_association": "NONE"
+    }
+  ],
+  "inline": [
+    {
+      "id": 4743003369,
+      "user": {
+        "login": "Copilot",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "path": ".github/factory/presets/node-typescript/backend/architecture.test.js",
+      "line": 12,
+      "original_line": 12,
+      "position": 12,
+      "commit_id": "6ed4828e1107880f15e1928e3eebbc4f3dcaa126",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/olivomarco/agentic-software-factory/pull/119#discussion_r4743003369",
+      "body": "[Standards] Runtime and deployment: The manifest recognises `.spec.ts` as a test, but this filter excludes only `.test.ts`. Consequently, a colocated `backend/server.spec.ts` that reads `process.env` to test configuration is treated as production code and fails the server-only environment rule. Exclude `.spec.ts` alongside `.test.ts` so both supported test suffixes receive the same treatment."
+    },
+    {
+      "id": 4743003418,
+      "user": {
+        "login": "Copilot",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "path": ".github/factory/presets/node-typescript/backend/architecture.test.js",
+      "line": 34,
+      "original_line": 34,
+      "position": 34,
+      "commit_id": "6ed4828e1107880f15e1928e3eebbc4f3dcaa126",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/olivomarco/agentic-software-factory/pull/119#discussion_r4743003418",
+      "body": "[Standards] Invariants: The import guard skips side-effect imports such as `import \"typescript\"` and dynamic imports such as `import(\"typescript\")`. Both produce no matches, so backend code can load a dev dependency at runtime while this check and the empty `dependencies` check still pass. Extend the guard to cover these import forms so the preset enforces its runtime dependency boundary."
+    },
+    {
+      "id": 4743003469,
+      "user": {
+        "login": "Copilot",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "path": ".github/factory/presets/node-typescript/manifest.json",
+      "line": 4,
+      "original_line": 4,
+      "position": 4,
+      "commit_id": "6ed4828e1107880f15e1928e3eebbc4f3dcaa126",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/olivomarco/agentic-software-factory/pull/119#discussion_r4743003469",
+      "body": "[Constitution] Smallest complete change: When a `.test.ts` file imports `./value.js` for a `value.ts` source in the advertised `tsc`-compiled layout, this command fails with `ERR_MODULE_NOT_FOUND` because native type stripping does not remap import extensions. The single-test check in `.github/factory/tests-bite.cjs:19–24` runs it without compiling. Compile and run the emitted test, or configure and document source imports compatible with native stripping."
+    }
+  ],
+  "issue": [
+    {
+      "id": 7286421728,
+      "user": {
+        "login": "github-actions[bot]",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "html_url": "https://github.com/olivomarco/agentic-software-factory/pull/119#issuecomment-7286421728",
+      "body": "<!-- factory:risk-gate -->\n### ✅ Approved by human-1\n\nIt needed a human because:\n\n- sensitive paths: .github/factory/presets.test.cjs, .github/factory/presets/node-typescript/.devcontainer/devcontainer.json, .github/factory/presets/node-typescript/.github/instructions/backend.instructions.md, .github/factory/presets/node-typescript/.github/instructions/frontend.instructions.md, .github/factory/presets/node-typescript/.github/workflows/ci.yml, .github/factory/presets/node-typescript/.github/workflows/copilot-setup-steps.yml, .github/factory/presets/node-typescript/CODING_STANDARDS.md, .github/factory/presets/node-typescript/backend/architecture.test.js, .github/factory/presets/node-typescript/manifest.json, .github/factory/presets/node-typescript/scripts/bootstrap.sh\n\n[Gate run](https://github.com/human-1/agentic-software-factory/actions/runs/46477443131)"
+    },
+    {
+      "id": 7286469696,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/olivomarco/agentic-software-factory/pull/119#issuecomment-7286469696",
+      "body": "🔎 Acceptance review of 6ed4828 started. [Dispatch run](https://github.com/human-1/agentic-software-factory/actions/runs/46473942721)\n<!-- factory:acceptance sha=6ed4828e1107880f15e1928e3eebbc4f3dcaa126 -->"
+    },
+    {
+      "id": 7286693688,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/olivomarco/agentic-software-factory/pull/119#issuecomment-7286693688",
+      "body": "@copilot Please address on this pull request:\n- 3 unresolved Copilot code review comment(s);\n- the \"Possible\" improvements in the [acceptance review](https://github.com/human-1/agentic-software-factory/runs/142047461917) summary: take the ones a user would notice, skip the rest with a reason;\n\nFix the valid ones, reply on each thread you decline with the reason, keep the description's Evidence and Merge Danger current, and run `npm test` again.\n\n_Review fix round 1 of 2. [Dispatch run](https://github.com/human-1/agentic-software-factory/actions/runs/46475555060)_\n<!-- factory:fix-request sha=6ed4828e1107880f15e1928e3eebbc4f3dcaa126 round=1 -->"
+    },
+    {
+      "id": 7286732183,
+      "user": {
+        "login": "Copilot",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "html_url": "https://github.com/olivomarco/agentic-software-factory/pull/119#issuecomment-7286732183",
+      "body": "\n> @copilot Please address on this pull request:\n> - 3 unresolved Copilot code review comment(s);\n> - the \"Possible\" improvements in the [acceptance review](https://github.com/human-1/agentic-software-fac...\n\n`npm test` passed (25 tests). The three fixes require changes under `.github/`, which this repository’s review-change boundary prohibits, so they remain open. The acceptance review’s stale `logic.js` test name is test-output-only and was skipped. No PR description changes were made."
+    },
+    {
+      "id": 7286790562,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/olivomarco/agentic-software-factory/pull/119#issuecomment-7286790562",
+      "body": "🧑‍⚖️ 3 blocking finding(s) remain (0 failing check(s) or conflict, 3 Copilot, 0 acceptance, 0 CodeQL) after 1 fix round(s), or Copilot left them unchanged: resolve or answer them, then approve, so this pull request now needs a human. [Dispatch run](https://github.com/human-1/agentic-software-factory/actions/runs/46476294081)"
+    },
+    {
+      "id": 7286809368,
+      "user": {
+        "login": "github-actions[bot]",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "html_url": "https://github.com/olivomarco/agentic-software-factory/pull/119#issuecomment-7286809368",
+      "body": "🔔 @human this pull request needs a human (`needs-human`).\n\n- The automatic loop stopped here: resolve the review threads or finish the change, then approve.\n\n<!-- factory:alert labels=needs-human -->"
+    }
+  ]
+}

@@ -94,6 +94,20 @@ export const THRESHOLDS = {
   top3ShareMinFiles: 6,
 } as const;
 
+/** Reviewer comparison (admin analytics). Changing any value => update METHODOLOGY.md ("Comparison methodology"). */
+export const COMPARE = {
+  version: '1',
+  /** A strong match needs the comment line within this many lines of our finding. */
+  lineWindow: 5,
+  /** Our findings at or above this severity enter the comparison. */
+  minSeverity: 'medium' as 'low' | 'medium' | 'high' | 'critical',
+  /** Ratios are hidden below this many reviewed PRs (counts are still shown). */
+  minReviewedPrsForRatios: 20,
+  /** Human review/issue comments shorter than this are not treated as findings. */
+  minHumanBodyChars: 25,
+  maxCommentPages: 3,
+} as const;
+
 export const BANDS = [
   { name: 'Low', min: 0 },
   { name: 'Moderate', min: 25 },

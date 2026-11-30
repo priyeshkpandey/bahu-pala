@@ -40,7 +40,15 @@ export function twoProportionZ(
 function range(
   c: Context,
   now: number,
-): { from: string; to: string; synth: boolean; device: string; name: string } {
+): {
+  from: string;
+  to: string;
+  synth: boolean;
+  device: string;
+  name: string;
+  cls: string;
+  quadrant: string;
+} {
   const today = new Date(now).toISOString().slice(0, 10);
   const to = c.req.query('to') ?? today;
   const from =
@@ -54,9 +62,13 @@ function range(
     throw new ApiError('INVALID_URL', 'Invalid date range (max 90 days).');
   const device = c.req.query('device') ?? '';
   const name = c.req.query('name') ?? '';
+  const cls = c.req.query('cls') ?? '';
+  const quadrant = c.req.query('quadrant') ?? '';
+  if (!/^(|human|ai)$/.test(cls) || !/^[a-z_]{0,30}$/.test(quadrant))
+    throw new ApiError('INVALID_URL', 'Invalid filter.');
   if (!/^[a-z]{0,12}$/.test(device) || !/^[a-z_]{0,40}$/.test(name))
     throw new ApiError('INVALID_URL', 'Invalid filter.');
-  return { from, to, synth: c.req.query('synthetic') === 'true', device, name };
+  return { from, to, synth: c.req.query('synthetic') === 'true', device, name, cls, quadrant };
 }
 
 const FlagsSchema = z.object({
@@ -132,6 +144,57 @@ export function createAdminRoutes(deps: Deps, auth: Auth): Hono<{ Variables: { a
       }
     }
     return c.json({ view, range: { from: r.from, to: r.to, synthetic: r.synth }, data, derived });
+  });
+
+  const LabelSchema = z.object({
+    item_id: z.string().regex(/^[0-9a-f]{20}$/),
+    label_type: z.enum(['match', 'category', 'finding_truth']),
+    value: z.enum(['correct', 'wrong', 'true_positive', 'false_positive']),
+  });
+  app.post('/compare/label', async (c) => {
+    const p = LabelSchema.safeParse(await c.req.json().catch(() => ({})));
+    const ok =
+      p.success &&
+      (p.data.label_type === 'finding_truth'
+        ? ['true_positive', 'false_positive']
+        : ['correct', 'wrong']
+      ).includes(p.data.value);
+    if (!p.success || !ok) throw new ApiError('INVALID_EVENTS', 'Invalid label.');
+    await deps.store.putLabel({
+      ...p.data,
+      admin_id: c.get('admin').id,
+      ts: new Date(deps.now()).toISOString(),
+    });
+    return c.json({ ok: true });
+  });
+
+  /** Calibration: precision of the matcher/classifier (and finding truth) from admin labels, always with n. */
+  app.get('/compare/calibration', async (c) => {
+    const labels = await deps.store.listLabels();
+    const tally = (type: string, good: string, bad: string) => {
+      const mine = labels.filter((l) => l.label_type === type);
+      const g = mine.filter((l) => l.value === good).length;
+      const b = mine.filter((l) => l.value === bad).length;
+      return { n: g + b, precision: g + b > 0 ? Math.round((g / (g + b)) * 1000) / 1000 : null };
+    };
+    return c.json({
+      match: tally('match', 'correct', 'wrong'),
+      category: tally('category', 'correct', 'wrong'),
+      finding_truth: tally('finding_truth', 'true_positive', 'false_positive'),
+      min_n_for_ratios: 20,
+    });
+  });
+
+  const BotSchema = z.object({
+    login: z.string().regex(/^[A-Za-z0-9-]{1,39}(\[bot\])?$/),
+    class: z.enum(['ai_reviewer', 'other_bot']),
+    product: z.string().max(40).optional(),
+  });
+  app.post('/compare/bot-class', async (c) => {
+    const p = BotSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!p.success) throw new ApiError('INVALID_EVENTS', 'Invalid bot classification.');
+    await deps.store.setBotOverride(p.data.login, { class: p.data.class, product: p.data.product });
+    return c.json({ ok: true, note: "Applies the next time a PR's comparison is recomputed." });
   });
 
   app.get('/events.csv', async (c) => {

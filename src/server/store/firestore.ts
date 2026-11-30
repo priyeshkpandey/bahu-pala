@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Firestore } from '@google-cloud/firestore';
-import type { AuditEntry, Flags, ScanDoc, Store } from './store.ts';
+import type { AuditEntry, CompareLabel, Flags, ScanDoc, Store } from './store.ts';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 /** Cache keys are namespaced by prefix: `gh:` -> ghCache, `reg:` -> registryCache. */
@@ -22,6 +22,35 @@ export class FirestoreStore implements Store {
       .collection('reports')
       .doc(id)
       .set(report as FirebaseFirestore.DocumentData);
+  }
+  async mergeReport(id: string, patch: Record<string, unknown>) {
+    await this.db
+      .collection('reports')
+      .doc(id)
+      .set(patch as FirebaseFirestore.DocumentData, { merge: true });
+  }
+  async getBotOverrides() {
+    const d = (await this.db.collection('botRegistry').doc('overrides').get()).data() ?? {};
+    return d as Record<string, { class: 'ai_reviewer' | 'other_bot' | 'human'; product?: string }>;
+  }
+  async setBotOverride(
+    login: string,
+    value: { class: 'ai_reviewer' | 'other_bot' | 'human'; product?: string },
+  ) {
+    await this.db
+      .collection('botRegistry')
+      .doc('overrides')
+      .set({ [login.toLowerCase()]: value }, { merge: true });
+  }
+  async putLabel(label: CompareLabel) {
+    await this.db
+      .collection('compareLabels')
+      .doc(`${label.item_id}__${label.label_type}`)
+      .set(label);
+  }
+  async listLabels(limit = 5000) {
+    const snap = await this.db.collection('compareLabels').limit(limit).get();
+    return snap.docs.map((d) => d.data() as CompareLabel);
   }
   async getReportId(key: string) {
     const snap = await this.db.collection('reportKeys').doc(sha(key)).get();

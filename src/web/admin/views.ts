@@ -2,6 +2,7 @@ import { clear } from '../dom.ts';
 import type { Range, ViewResponse } from './api.ts';
 import { exportCsv, getFlags, runRollup, setFlags } from './api.ts';
 import { chart } from './charts.ts';
+import { renderCompare } from './compare-view.ts';
 import type { Row } from './ui.ts';
 import { card, el, fmtInt, fmtNum, kpi, kpiRow, ms, note, num, pct, table } from './ui.ts';
 
@@ -646,14 +647,6 @@ const scans: Renderer = (root, r) => {
   );
 };
 
-const compare: Renderer = (root) => {
-  root.append(
-    note(
-      'Reviewer comparison (human vs AI reviewers vs our findings) is built in a later phase. Nothing is collected for it yet.',
-    ),
-  );
-};
-
 const exportView: Renderer = (root, r, ctx) => {
   const name = el('input', {
     class: 'form-control w-auto',
@@ -709,6 +702,6 @@ export const VIEWS: Array<{
   { id: 'cost', label: 'Cost and ops', render: cost },
   { id: 'social', label: 'Social proof', render: social },
   { id: 'scans', label: 'Repo scans', render: scans },
-  { id: 'compare', label: 'Reviewer comparison', render: compare, query: '' },
+  { id: 'compare', label: 'Reviewer comparison', render: renderCompare },
   { id: 'export', label: 'Raw export', render: exportView, query: 'overview' },
 ];

@@ -1,0 +1,233 @@
+{
+  "source": "flutter/flutter#196758",
+  "pull": {
+    "number": 196758,
+    "title": "[linux] Use semantics heading level for accessibility headings",
+    "body": "Match iOS and Android by using the heading level to determine if a node is a heading, and report it as the ATK \"level\" attribute so screen readers such as Orca can announce e.g. \"heading level 2\".\n\nThe header flag indicates a banner (e.g. an app bar), not a heading, so map it to ATK_ROLE_HEADER.\n",
+    "user": {
+      "login": "human-1",
+      "type": "User"
+    },
+    "head": {
+      "sha": "ebcb97b05bf82d87a69ee78aecb1f5ee21b121d7",
+      "ref": "linux-heading-level"
+    },
+    "base": {
+      "ref": "master"
+    },
+    "comments": 3,
+    "review_comments": 3,
+    "changed_files": 5,
+    "draft": false
+  },
+  "files": [
+    {
+      "filename": "engine/src/flutter/shell/platform/linux/fl_accessible_node.cc",
+      "status": "modified",
+      "additions": 30,
+      "deletions": 1,
+      "patch": "@@ -61,6 +61,7 @@ struct FlAccessibleNodePrivate {\n   gsize actions_length;\n   GPtrArray* children;\n   FlutterSemanticsFlags flags;\n+  int32_t heading_level;\n };\n \n enum { PROP_0, PROP_ENGINE, PROP_VIEW_ID, PROP_ID, PROP_LAST };\n@@ -242,9 +243,12 @@ static AtkRole fl_accessible_node_get_role(AtkObject* accessible) {\n   if (priv->flags.is_text_field) {\n     return ATK_ROLE_TEXT;\n   }\n-  if (priv->flags.is_header) {\n+  if (priv->heading_level > 0) {\n     return ATK_ROLE_HEADING;\n   }\n+  if (priv->flags.is_header) {\n+    return ATK_ROLE_HEADER;\n+  }\n   if (priv->flags.is_link) {\n     return ATK_ROLE_LINK;\n   }\n@@ -255,6 +259,22 @@ static AtkRole fl_accessible_node_get_role(AtkObject* accessible) {\n   return ATK_ROLE_PANEL;\n }\n \n+// Implements AtkObject::get_attributes.\n+static AtkAttributeSet* fl_accessible_node_get_attributes(\n+    AtkObject* accessible) {\n+  FlAccessibleNodePrivate* priv = FL_ACCESSIBLE_NODE_GET_PRIVATE(accessible);\n+  AtkAttributeSet* attributes = nullptr;\n+\n+  if (priv->heading_level > 0) {\n+    AtkAttribute* level = g_new(AtkAttribute, 1);\n+    level->name = g_strdup(\"level\");\n+    level->value = g_strdup_printf(\"%d\", priv->heading_level);\n+    attributes = g_slist_prepend(attributes, level);\n+  }\n+\n+  return attributes;\n+}\n+\n // Implements AtkObject::ref_state_set.\n static AtkStateSet* fl_accessible_node_ref_state_set(AtkObject* accessible) {\n   FlAccessibleNodePrivate* priv = FL_ACCESSIBLE_NODE_GET_PRIVATE(accessible);\n@@ -502,6 +522,7 @@ static void fl_accessible_node_class_init(FlAccessibleNodeClass* klass) {\n   ATK_OBJECT_CLASS(klass)->ref_child = fl_accessible_node_ref_child;\n   ATK_OBJECT_CLASS(klass)->get_role = fl_accessible_node_get_role;\n   ATK_OBJECT_CLASS(klass)->ref_state_set = fl_accessible_node_ref_state_set;\n+  ATK_OBJECT_CLASS(klass)->get_attributes = fl_accessible_node_get_attributes;\n   FL_ACCESSIBLE_NODE_CLASS(klass)->set_name = fl_accessible_node_set_name_impl;\n   FL_ACCESSIBLE_NODE_CLASS(klass)->set_extents =\n       fl_accessible_node_set_extents_impl;\n@@ -818,6 +839,14 @@ void fl_accessible_node_set_text_direction(FlAccessibleNode* self,\n                                                                 direction);\n }\n \n+void fl_accessible_node_set_heading_level(FlAccessibleNode* self,\n+                                          int32_t heading_level) {\n+  g_return_if_fail(FL_IS_ACCESSIBLE_NODE(self));\n+\n+  FlAccessibleNodePrivate* priv = FL_ACCESSIBLE_NODE_GET_PRIVATE(self);\n+  priv->heading_level = heading_level;\n+}\n+\n void fl_accessible_node_perform_action(FlAccessibleNode* self,\n                                        FlutterSemanticsAction action,\n                                        GBytes* data) {"
+    },
+    {
+      "filename": "engine/src/flutter/shell/platform/linux/fl_accessible_node.h",
+      "status": "modified",
+      "additions": 10,
+      "deletions": 0,
+      "patch": "@@ -165,6 +165,16 @@ void fl_accessible_node_set_text_selection(FlAccessibleNode* node,\n void fl_accessible_node_set_text_direction(FlAccessibleNode* node,\n                                            FlutterTextDirection direction);\n \n+/**\n+ * fl_accessible_node_set_heading_level:\n+ * @node: an #FlAccessibleNode.\n+ * @heading_level: the heading level, or 0 if this node is not a heading.\n+ *\n+ * Sets the heading level of this node.\n+ */\n+void fl_accessible_node_set_heading_level(FlAccessibleNode* node,\n+                                          int32_t heading_level);\n+\n /**\n  * fl_accessible_node_perform_action:\n  * @node: an #FlAccessibleNode."
+    },
+    {
+      "filename": "engine/src/flutter/shell/platform/linux/fl_accessible_node_test.cc",
+      "status": "modified",
+      "additions": 23,
+      "deletions": 0,
+      "patch": "@@ -340,7 +340,30 @@ TEST_F(FlAccessibleNodeTest, GetRole) {\n   FlutterSemanticsFlags flags7 = {};\n   flags7.is_header = true;\n   fl_accessible_node_set_flags(node, &flags7);\n+  EXPECT_EQ(atk_object_get_role(ATK_OBJECT(node)), ATK_ROLE_HEADER);\n+}\n+\n+// Checks the heading level is exposed as a role and \"level\" attribute.\n+TEST_F(FlAccessibleNodeTest, HeadingLevel) {\n+  g_autoptr(FlAccessibleNode) node = fl_accessible_node_new(engine, 123, 0);\n+\n+  AtkAttributeSet* attributes = atk_object_get_attributes(ATK_OBJECT(node));\n+  EXPECT_EQ(attributes, nullptr);\n+  EXPECT_EQ(atk_object_get_role(ATK_OBJECT(node)), ATK_ROLE_PANEL);\n+\n+  fl_accessible_node_set_heading_level(node, 2);\n   EXPECT_EQ(atk_object_get_role(ATK_OBJECT(node)), ATK_ROLE_HEADING);\n+  attributes = atk_object_get_attributes(ATK_OBJECT(node));\n+  ASSERT_EQ(g_slist_length(attributes), 1u);\n+  AtkAttribute* attribute = static_cast<AtkAttribute*>(attributes->data);\n+  EXPECT_STREQ(attribute->name, \"level\");\n+  EXPECT_STREQ(attribute->value, \"2\");\n+  atk_attribute_set_free(attributes);\n+\n+  fl_accessible_node_set_heading_level(node, 0);\n+  EXPECT_EQ(atk_object_get_role(ATK_OBJECT(node)), ATK_ROLE_PANEL);\n+  attributes = atk_object_get_attributes(ATK_OBJECT(node));\n+  EXPECT_EQ(attributes, nullptr);\n }\n \n // Checks the node's name is exposed through the AtkText interface so that"
+    },
+    {
+      "filename": "engine/src/flutter/shell/platform/linux/fl_view_accessible.cc",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 0,
+      "patch": "@@ -236,6 +236,7 @@ void fl_view_accessible_handle_update_semantics(\n     fl_accessible_node_set_text_selection(atk_node, node->text_selection_base,\n                                           node->text_selection_extent);\n     fl_accessible_node_set_text_direction(atk_node, node->text_direction);\n+    fl_accessible_node_set_heading_level(atk_node, node->heading_level);\n \n     FlValue* children = fl_value_new_int32_list(\n         node->children_in_traversal_order, node->child_count);"
+    },
+    {
+      "filename": "engine/src/flutter/shell/platform/linux/fl_view_accessible_test.cc",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 1,
+      "patch": "@@ -25,7 +25,7 @@ TEST_F(FlViewAccessibleTest, BuildTree) {\n                                      .flags2 = &flags,\n                                      .identifier = \"\"};\n   FlutterSemanticsNode2 child1_node = {\n-      .id = 111, .label = \"child 1\", .flags2 = &flags};\n+      .id = 111, .label = \"child 1\", .flags2 = &flags, .heading_level = 1};\n   FlutterSemanticsNode2 child2_node = {\n       .id = 222, .label = \"child 2\", .flags2 = &flags};\n   FlutterSemanticsNode2* nodes[3] = {&root_node, &child1_node, &child2_node};\n@@ -43,6 +43,7 @@ TEST_F(FlViewAccessibleTest, BuildTree) {\n   EXPECT_EQ(atk_object_get_parent(child1_object), root_object);\n   EXPECT_EQ(atk_object_get_index_in_parent(child1_object), 0);\n   EXPECT_EQ(atk_object_get_n_accessible_children(child1_object), 0);\n+  EXPECT_EQ(atk_object_get_role(child1_object), ATK_ROLE_HEADING);\n \n   AtkObject* child2_object = atk_object_ref_accessible_child(root_object, 1);\n   EXPECT_STREQ(atk_object_get_name(child2_object), \"child 2\");"
+    }
+  ],
+  "commits": [
+    {
+      "message": "[linux] Use semantics heading level for accessibility headings\n\nMatch iOS and Android by using the heading level to determine if a node\nis a heading, and report it as the ATK \"level\" attribute so screen\nreaders such as Orca can announce e.g. \"heading level 2\".\n\nThe header flag indicates a banner (e.g. an app bar), not a heading, so\nmap it to ATK_ROLE_HEADER.",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "Test resetting the heading level",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "Merge remote-tracking branch 'origin/master' into linux-heading-level",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    }
+  ],
+  "reviews": [
+    {
+      "id": 5932859842,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "state": "COMMENTED",
+      "body": "## Code Review\n\nThis pull request adds support for heading levels in the Linux accessibility implementation (`FlAccessibleNode`). It introduces a `heading_level` field, exposes it via the ATK 'level' attribute, maps nodes with a heading level to `ATK_ROLE_HEADING`, and updates nodes with the `is_header` flag to use `ATK_ROLE_HEADER`. Feedback suggests expanding the unit tests to verify that resetting the heading level back to `0` correctly clears the heading role and its associated attributes.",
+      "commit_id": "ab1ea7a25f85d76825c98c1bacc8ad0ffaaf9afe",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 5978519155,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "DISMISSED",
+      "body": "LGTM, minus a potential nit",
+      "commit_id": "ab1ea7a25f85d76825c98c1bacc8ad0ffaaf9afe",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6015013163,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "ab1ea7a25f85d76825c98c1bacc8ad0ffaaf9afe",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6088267497,
+      "user": {
+        "login": "human-3",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "Submitting approval after testing the heading levels with Orca.",
+      "commit_id": "ab1ea7a25f85d76825c98c1bacc8ad0ffaaf9afe",
+      "author_association": "NONE"
+    },
+    {
+      "id": 6088267513,
+      "user": {
+        "login": "human-3",
+        "type": "User"
+      },
+      "state": "DISMISSED",
+      "body": "Tested on Linux with Orca. Headings are announced with the correct levels (1–6), and header-only nodes aren’t exposed as headings. Looks good to me.",
+      "commit_id": "ab1ea7a25f85d76825c98c1bacc8ad0ffaaf9afe",
+      "author_association": "NONE"
+    },
+    {
+      "id": 6113202866,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "APPROVED",
+      "body": "",
+      "commit_id": "ebcb97b05bf82d87a69ee78aecb1f5ee21b121d7",
+      "author_association": "CONTRIBUTOR"
+    }
+  ],
+  "inline": [
+    {
+      "id": 4595312168,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "engine/src/flutter/shell/platform/linux/fl_accessible_node_test.cc",
+      "line": 361,
+      "original_line": 361,
+      "position": 22,
+      "commit_id": "ebcb97b05bf82d87a69ee78aecb1f5ee21b121d7",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/flutter/flutter/pull/196758#discussion_r4595312168",
+      "body": "![medium](https://www.gstatic.com/codereviewagent/medium-priority.svg)\n\nIt is a good practice to verify that resetting the heading level back to `0` (or a non-positive value) correctly clears the heading role and the associated `level` attribute. This ensures that dynamic updates to the semantics tree do not leave stale accessibility attributes on the node.\n\n```c\n  fl_accessible_node_set_heading_level(node, 2);\n  EXPECT_EQ(atk_object_get_role(ATK_OBJECT(node)), ATK_ROLE_HEADING);\n  attributes = atk_object_get_attributes(ATK_OBJECT(node));\n  ASSERT_EQ(g_slist_length(attributes), 1u);\n  AtkAttribute* attribute = static_cast<AtkAttribute*>(attributes->data);\n  EXPECT_STREQ(attribute->name, \"level\");\n  EXPECT_STREQ(attribute->value, \"2\");\n  atk_attribute_set_free(attributes);\n\n  fl_accessible_node_set_heading_level(node, 0);\n  EXPECT_EQ(atk_object_get_role(ATK_OBJECT(node)), ATK_ROLE_PANEL);\n  attributes = atk_object_get_attributes(ATK_OBJECT(node));\n  EXPECT_EQ(attributes, nullptr);\n```\n\n<details>\n<summary>References</summary>\n\n1. The repository style guide recommends searching for counter-examples and edge cases that the proposed code does not handle, and proposing test cases to demonstrate the gap. <sup>([link](https://github.com/flutter/flutter/blob/master/.gemini/styleguide.md))</sup>\n</details>"
+    },
+    {
+      "id": 4631346952,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "engine/src/flutter/shell/platform/linux/fl_accessible_node_test.cc",
+      "line": 347,
+      "original_line": 347,
+      "position": 8,
+      "commit_id": "ebcb97b05bf82d87a69ee78aecb1f5ee21b121d7",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/flutter/flutter/pull/196758#discussion_r4631346952",
+      "body": "Nit: I would rename this `CanSetHeadingLevel` or something, but its up to you"
+    },
+    {
+      "id": 4660472562,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "engine/src/flutter/shell/platform/linux/fl_accessible_node_test.cc",
+      "line": 347,
+      "original_line": 347,
+      "position": 8,
+      "commit_id": "ebcb97b05bf82d87a69ee78aecb1f5ee21b121d7",
+      "in_reply_to_id": 4631346952,
+      "html_url": "https://github.com/flutter/flutter/pull/196758#discussion_r4660472562",
+      "body": "I think this is consistent with the existing naming - it's testing all aspects of heading levels and is named similarly to *Flags which do the same."
+    }
+  ],
+  "issue": [
+    {
+      "id": 6997956910,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "CONTRIBUTOR",
+      "html_url": "https://github.com/flutter/flutter/pull/196758#issuecomment-6997956910",
+      "body": "@human can you confirm the roles are correctly set?"
+    },
+    {
+      "id": 7263000534,
+      "user": {
+        "login": "auto-submit[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "html_url": "https://github.com/flutter/flutter/pull/196758#issuecomment-7263000534",
+      "body": "autosubmit label was removed for flutter/flutter/196758, because The base commit of the PR is older than 7 days and can not be merged. Please merge the latest changes from the main into this branch and resubmit the PR."
+    },
+    {
+      "id": 7263000723,
+      "user": {
+        "login": "auto-submit[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "html_url": "https://github.com/flutter/flutter/pull/196758#issuecomment-7263000723",
+      "body": "autosubmit label was removed for flutter/flutter/196758, because - The status or check suite [Presubmit](https://flutter-dashboard.appspot.com/#/presubmit?repo=flutter&sha=ab1ea7a25f85d76825c98c1bacc8ad0ffaaf9afe) has failed. Please fix the issues identified (or deflake) before re-applying this label.\n"
+    }
+  ]
+}

@@ -1,0 +1,687 @@
+{
+  "source": "youtube/cobalt#14113",
+  "pull": {
+    "number": 14113,
+    "title": "aosp: Publish the web app's media session",
+    "body": "Implement the Starboard MediaSession extension for AOSP:\n- Publish the web app's media session as an Android MediaSession\n- Hold audio focus while it plays\n- Send platform media actions back to Cobalt\n\nTest: With #14073, media_session dispatch of play, pause, play-pause,\nnext, fast-forward and rewind controls playback. Leaving the video or\nthe app removes the session.\n\nBug: 583627308\n",
+    "user": {
+      "login": "human-1",
+      "type": "User"
+    },
+    "head": {
+      "sha": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "ref": "aosp/fix_media_session_extension"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "comments": 2,
+    "review_comments": 24,
+    "changed_files": 7,
+    "draft": false
+  },
+  "files": [
+    {
+      "filename": "cobalt/android/BUILD.gn",
+      "status": "modified",
+      "additions": 5,
+      "deletions": 2,
+      "patch": "@@ -98,8 +98,10 @@ generate_jni(\"jni_headers\") {\n   ]\n \n   if (is_starboard) {\n-    sources +=\n-        [ \"//cobalt/aosp/apk/app/java/dev/cobalt/coat/PlatformError.java\" ]\n+    sources += [\n+      \"//cobalt/aosp/apk/app/java/dev/cobalt/coat/PlatformError.java\",\n+      \"//cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java\",\n+    ]\n   } else {\n     sources += [\n       \"apk/app/src/main/java/dev/cobalt/browser/CobaltInterfaceRegistrar.java\",\n@@ -263,6 +265,7 @@ android_library(\"cobalt_main_java\") {\n     sources += [\n       \"//cobalt/aosp/apk/app/java/dev/cobalt/coat/PlatformError.java\",\n       \"//cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardBridge.java\",\n+      \"//cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java\",\n     ]\n   } else {\n     sources += ["
+    },
+    {
+      "filename": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardBridge.java",
+      "status": "modified",
+      "additions": 13,
+      "deletions": 0,
+      "patch": "@@ -36,6 +36,19 @@ public StarboardBridge(\n       String[] args,\n       String startDeepLink) {\n     super(appContext, activityHolder, serviceHolder, args, startDeepLink);\n+    StarboardMediaSession.initialize(appContext, activityHolder);\n+  }\n+\n+  @Override\n+  protected void beforeStartOrResume() {\n+    super.beforeStartOrResume();\n+    StarboardMediaSession.resume();\n+  }\n+\n+  @Override\n+  protected void beforeSuspend() {\n+    StarboardMediaSession.suspend();\n+    super.beforeSuspend();\n   }\n \n   @Override"
+    },
+    {
+      "filename": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "status": "added",
+      "additions": 424,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,424 @@\n+// Copyright 2026 The Cobalt Authors. All Rights Reserved.\n+//\n+// Licensed under the Apache License, Version 2.0 (the \"License\");\n+// you may not use this file except in compliance with the License.\n+// You may obtain a copy of the License at\n+//\n+//     http://www.apache.org/licenses/LICENSE-2.0\n+//\n+// Unless required by applicable law or agreed to in writing, software\n+// distributed under the License is distributed on an \"AS IS\" BASIS,\n+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n+// See the License for the specific language governing permissions and\n+// limitations under the License.\n+\n+package dev.cobalt.coat;\n+\n+import static dev.cobalt.util.Log.TAG;\n+\n+import android.app.Activity;\n+import android.content.Context;\n+import android.media.AudioAttributes;\n+import android.media.AudioFocusRequest;\n+import android.media.AudioManager;\n+import android.os.Handler;\n+import android.os.Looper;\n+import android.support.v4.media.MediaMetadataCompat;\n+import android.support.v4.media.session.MediaSessionCompat;\n+import android.support.v4.media.session.PlaybackStateCompat;\n+import android.text.TextUtils;\n+import dev.cobalt.util.Holder;\n+import dev.cobalt.util.Log;\n+import java.util.function.Consumer;\n+import org.jni_zero.CalledByNative;\n+import org.jni_zero.JNINamespace;\n+import org.jni_zero.NativeMethods;\n+\n+/**\n+ * The AOSP Android MediaSession. Cobalt sends the web app's media session through the Starboard\n+ * MediaSession extension (android_media_session_client_aosp.cc), and platform media actions are\n+ * sent back the same way. It also holds audio focus while the web app plays, so that the platform\n+ * sends media controls to this session.\n+ */\n+@JNINamespace(\"starboard\")\n+public class StarboardMediaSession implements AudioManager.OnAudioFocusChangeListener {\n+  // Playback states, in sync with starboard::PlaybackState in android_media_session_client.h.\n+  private static final int PLAYBACK_STATE_PLAYING = 0;\n+  private static final int PLAYBACK_STATE_PAUSED = 1;\n+  private static final int PLAYBACK_STATE_NONE = 2;\n+\n+  // We do handle transport controls and set this flag on all API levels, even though it's\n+  // deprecated and unnecessary on API 26+.\n+  @SuppressWarnings(\"deprecation\")\n+  private static final int MEDIA_SESSION_FLAG_HANDLES_TRANSPORT_CONTROLS =\n+      MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS;\n+\n+  private static StarboardMediaSession sInstance;\n+\n+  private final Handler mMainHandler = new Handler(Looper.getMainLooper());\n+  private final Context mContext;\n+  private final Holder<Activity> mActivityHolder;\n+  // The fields below are only used on the main looper.\n+  private MediaSessionCompat mMediaSession;\n+  private AudioFocusRequest mAudioFocusRequest;\n+  private boolean mHasAudioFocus;\n+  // Whether the web app was paused for a transient audio focus loss, so it resumes when focus\n+  // comes back.\n+  private boolean mTransientPause;\n+  private int mPlaybackState = PLAYBACK"
+    },
+    {
+      "filename": "starboard/android/shared/BUILD.gn",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 0,
+      "patch": "@@ -336,6 +336,7 @@ static_library(\"starboard_platform\") {\n \n   if (is_starboard) {\n     sources -= [\n+      \"android_media_session_client.cc\",\n       \"crash_handler.cc\",\n       \"crash_handler.h\",\n     ]\n@@ -350,6 +351,7 @@ static_library(\"starboard_platform\") {\n       \"//starboard/shared/stub/speech_synthesis_is_supported.cc\",\n       \"//starboard/shared/stub/speech_synthesis_speak.cc\",\n       \"//starboard/shared/stub/system_network_is_disconnected.cc\",\n+      \"android_media_session_client_aosp.cc\",\n       \"asset_manager.cc\",\n       \"asset_manager.h\",\n       \"posix_emu/access.cc\","
+    },
+    {
+      "filename": "starboard/android/shared/android_media_session_client.cc",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 7,
+      "patch": "@@ -14,16 +14,12 @@\n \n #include \"starboard/android/shared/android_media_session_client.h\"\n \n-#include \"starboard/common/log.h\"\n-\n namespace starboard {\n \n const void* GetMediaSessionApi() {\n-  // Android build uses the Chromium MediaSession implementation directly,\n-  // bypassing this Starboard extension. However, AOSP builds may require this\n-  // Starboard API to be implemented.\n-  // TODO: b/377019873 - Implement this method if required for AOSP.\n-  SB_LOG(FATAL) << \"MediaSessionApi is not supported.\";\n+  // Android TV builds publish the media session from CobaltMediaSession.java,\n+  // so they don't provide this extension. AOSP builds use\n+  // android_media_session_client_aosp.cc instead of this file.\n   return nullptr;\n }\n "
+    },
+    {
+      "filename": "starboard/android/shared/android_media_session_client_aosp.cc",
+      "status": "added",
+      "additions": 239,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,239 @@\n+// Copyright 2026 The Cobalt Authors. All Rights Reserved.\n+//\n+// Licensed under the Apache License, Version 2.0 (the \"License\");\n+// you may not use this file except in compliance with the License.\n+// You may obtain a copy of the License at\n+//\n+//     http://www.apache.org/licenses/LICENSE-2.0\n+//\n+// Unless required by applicable law or agreed to in writing, software\n+// distributed under the License is distributed on an \"AS IS\" BASIS,\n+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n+// See the License for the specific language governing permissions and\n+// limitations under the License.\n+\n+// The AOSP MediaSession extension. Cobalt reports the web app's media session\n+// through it, and StarboardMediaSession.java publishes that as an Android\n+// MediaSession. Android TV builds use CobaltMediaSession.java instead.\n+\n+#include <jni.h>\n+\n+#include <limits>\n+#include <mutex>\n+\n+#include \"base/android/jni_string.h\"\n+#include \"starboard/android/shared/android_media_session_client.h\"\n+#include \"starboard/common/log.h\"\n+#include \"third_party/jni_zero/jni_zero.h\"\n+\n+// Must come after all headers that specialize FromJniType() / ToJniType().\n+#include \"cobalt/android/jni_headers/StarboardMediaSession_jni.h\"\n+\n+namespace starboard {\n+namespace {\n+\n+// These constants are from android.media.session.PlaybackState.\n+constexpr jlong kPlaybackStateActionStop = 1 << 0;\n+constexpr jlong kPlaybackStateActionPause = 1 << 1;\n+constexpr jlong kPlaybackStateActionPlay = 1 << 2;\n+constexpr jlong kPlaybackStateActionRewind = 1 << 3;\n+constexpr jlong kPlaybackStateActionSkipToPrevious = 1 << 4;\n+constexpr jlong kPlaybackStateActionSkipToNext = 1 << 5;\n+constexpr jlong kPlaybackStateActionFastForward = 1 << 6;\n+constexpr jlong kPlaybackStateActionSeekTo = 1 << 8;\n+\n+// Converts the extension's available actions into an\n+// android.media.session.PlaybackState actions bitset.\n+jlong ToPlaybackStateActions(const bool* actions) {\n+  jlong result = 0;\n+  if (actions[kCobaltExtensionMediaSessionActionPause]) {\n+    result |= kPlaybackStateActionPause;\n+  }\n+  if (actions[kCobaltExtensionMediaSessionActionPlay]) {\n+    result |= kPlaybackStateActionPlay;\n+  }\n+  if (actions[kCobaltExtensionMediaSessionActionSeekbackward]) {\n+    result |= kPlaybackStateActionRewind;\n+  }\n+  if (actions[kCobaltExtensionMediaSessionActionPrevioustrack]) {\n+    result |= kPlaybackStateActionSkipToPrevious;\n+  }\n+  if (actions[kCobaltExtensionMediaSessionActionNexttrack]) {\n+    result |= kPlaybackStateActionSkipToNext;\n+  }\n+  if (actions[kCobaltExtensionMediaSessionActionSeekforward]) {\n+    result |= kPlaybackStateActionFastForward;\n+  }\n+  if (actions[kCobaltExtensionMediaSessionActionSeekto]) {\n+    result |= kPlaybackStateActionSeekTo;\n+  }\n+  if (actions[kCobaltExtensionMediaSessionActionStop]) {\n+    result |= kPlaybackStateActionStop;\n+  }\n+  return result;\n+}\n+\n+PlaybackState ToPlaybackState(CobaltExtensionMediaSessionPlaybackState state"
+    },
+    {
+      "filename": "starboard/android/shared/system_get_extensions.cc",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 3,
+      "patch": "@@ -76,9 +76,7 @@ const void* SbSystemGetExtension(const char* name) {\n     return starboard::GetConfigurationApiAndroid();\n   }\n   if (strcmp(name, kCobaltExtensionMediaSessionName) == 0) {\n-    // TODO(b/377019873): Re-enable\n-    // return starboard::GetMediaSessionApi();\n-    return NULL;\n+    return starboard::GetMediaSessionApi();\n   }\n   if (strcmp(name, kStarboardExtensionFeaturesName) == 0) {\n     return starboard::GetFeaturesApi();"
+    }
+  ],
+  "commits": [
+    {
+      "message": "aosp: Publish the web app's media session\n\nImplement the Starboard MediaSession extension for AOSP:\n- Publish the web app's media session as an Android MediaSession\n- Hold audio focus while it plays\n- Send platform media actions back to Cobalt\n\nTest: With #14073, media_session dispatch of play, pause, play-pause,\nnext, fast-forward and rewind controls playback. Leaving the video or\nthe app removes the session.\n\nBug: 583627308",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "Guard audio focus requests and hold updates while suspended",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    }
+  ],
+  "reviews": [
+    {
+      "id": 5984830320,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "state": "COMMENTED",
+      "body": "## Code Review\n\nThis pull request introduces the AOSP Android MediaSession implementation for Cobalt, adding `StarboardMediaSession.java` to manage the Android MediaSession and audio focus, and `android_media_session_client_aosp.cc` to bridge Cobalt's media session updates to Java via JNI. The feedback highlights critical improvements, including making `sInstance` `volatile` for thread visibility, preventing resource leaks during re-initialization, and caching `AudioManager`. Additionally, the reviewer recommends invoking external callbacks outside of the mutex lock in the C++ code to prevent potential deadlocks, adding a defensive null check for the `actions` pointer, and expanding the class documentation to adhere to the repository's style guide regarding lifetime, ownership, and threading models.",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6030778062,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6042869101,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6044017778,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6044036175,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6044069433,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6044074746,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6044154012,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6044186414,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6044189323,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6044192379,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6044203873,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6044830222,
+      "user": {
+        "login": "human-3",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6061837808,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6061869660,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "author_association": "COLLABORATOR"
+    },
+    {
+      "id": 6066356759,
+      "user": {
+        "login": "human-3",
+        "type": "User"
+      },
+      "state": "APPROVED",
+      "body": "LGTM from ATV side pending media team member's approval",
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6117432186,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "APPROVED",
+      "body": "",
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "author_association": "CONTRIBUTOR"
+    }
+  ],
+  "inline": [
+    {
+      "id": 4636287340,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": 56,
+      "original_line": 53,
+      "position": 56,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4636287340",
+      "body": "![high](https://www.gstatic.com/codereviewagent/high-priority.svg)\n\nSince `sInstance` is initialized on the main thread but read from native threads (which may run on different threads), make `sInstance` `volatile` to ensure thread visibility.\n\n```suggestion\n  private static volatile StarboardMediaSession sInstance;\n```"
+    },
+    {
+      "id": 4636287359,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": null,
+      "original_line": 119,
+      "position": 1,
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4636287359",
+      "body": "![high](https://www.gstatic.com/codereviewagent/high-priority.svg)\n\nIf `initialize` is called multiple times (e.g., if `StarboardBridge` is recreated), the previous `StarboardMediaSession` instance might leak its active `MediaSessionCompat` and audio focus. Deactivate the old instance first if it exists.\n\n```java\n  public static void initialize(Context context) {\n    if (sInstance != null) {\n      sInstance.deactivate();\n    }\n    sInstance = new StarboardMediaSession(context);\n  }\n```"
+    },
+    {
+      "id": 4636287364,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "starboard/android/shared/android_media_session_client_aosp.cc",
+      "line": 200,
+      "original_line": 200,
+      "position": 200,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4636287364",
+      "body": "![high](https://www.gstatic.com/codereviewagent/high-priority.svg)\n\nInvoking external callbacks while holding a non-recursive mutex (`GetMutex()`) can lead to deadlocks if the callback synchronously triggers another operation that attempts to acquire the same lock. Copy the callbacks under the lock and invoke them outside of the lock.\n\n```c\n  Callbacks callbacks;\n  {\n    std::lock_guard lock(GetMutex());\n    callbacks = GetCallbacks();\n  }\n  if (callbacks.update_platform_playback_state && callbacks.context) {\n    callbacks.update_platform_playback_state(state, callbacks.context);\n  }\n```"
+    },
+    {
+      "id": 4636287369,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "starboard/android/shared/android_media_session_client_aosp.cc",
+      "line": 236,
+      "original_line": 236,
+      "position": 236,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4636287369",
+      "body": "![high](https://www.gstatic.com/codereviewagent/high-priority.svg)\n\nSimilarly, invoking the `invoke_action` callback while holding `GetMutex()` can lead to deadlocks. Copy the callbacks under the lock and invoke them outside of the lock.\n\n```c\n  Callbacks callbacks;\n  {\n    std::lock_guard lock(GetMutex());\n    callbacks = GetCallbacks();\n  }\n  if (callbacks.invoke_action && callbacks.context) {\n    callbacks.invoke_action(details, callbacks.context);\n  }\n```"
+    },
+    {
+      "id": 4636287376,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": 42,
+      "original_line": 39,
+      "position": 42,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4636287376",
+      "body": "![medium](https://www.gstatic.com/codereviewagent/medium-priority.svg)\n\nAdhere to the repository style guide for class comments by explicitly documenting the expected lifetime, ownership, and threading model of this new class.\n\n```java\n/**\n * The AOSP Android MediaSession. Cobalt sends the web app's media session through the Starboard\n * MediaSession extension (android_media_session_client_aosp.cc), and platform media actions are\n * sent back the same way. It also holds audio focus while the web app plays, so that the platform\n * sends media controls to this session.\n *\n * <p>Lifetime and Ownership: Created and owned by StarboardBridge. It persists for the lifetime of\n * the application.\n *\n * <p>Threading Model: This class is thread-affine to the main thread. Public static methods can be\n * called from any thread (e.g., native threads via JNI), but they post tasks to the main looper\n * to ensure all updates and media session interactions occur on the main thread.\n */\n```\n\n<details>\n<summary>References</summary>\n\n1. Every new added class should have a meaningful class comment explaining the 'why', expected lifetime/ownership, and threading model. <sup>([link](https://github.com/youtube/cobalt/blob/main/.gemini/styleguide.md))</sup>\n</details>"
+    },
+    {
+      "id": 4636287382,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": 59,
+      "original_line": 56,
+      "position": 59,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4636287382",
+      "body": "![medium](https://www.gstatic.com/codereviewagent/medium-priority.svg)\n\nDeclare `mAudioManager` as a member field so it can be cached during initialization.\n\n```suggestion\n  private final Context mContext;\n  private final AudioManager mAudioManager;\n```"
+    },
+    {
+      "id": 4636287388,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": null,
+      "original_line": 114,
+      "position": 1,
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4636287388",
+      "body": "![medium](https://www.gstatic.com/codereviewagent/medium-priority.svg)\n\nInitialize the cached `mAudioManager` in the constructor.\n\n```suggestion\n  private StarboardMediaSession(Context context) {\n    mContext = context;\n    mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);\n  }\n```"
+    },
+    {
+      "id": 4636287397,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": 374,
+      "original_line": 270,
+      "position": 374,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4636287397",
+      "body": "![medium](https://www.gstatic.com/codereviewagent/medium-priority.svg)\n\nReturn the cached `mAudioManager` instead of calling `getSystemService` repeatedly.\n\n```suggestion\n  private AudioManager getAudioManager() {\n    return mAudioManager;\n  }\n```"
+    },
+    {
+      "id": 4636287410,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "starboard/android/shared/android_media_session_client_aosp.cc",
+      "line": 47,
+      "original_line": 47,
+      "position": 47,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4636287410",
+      "body": "![medium](https://www.gstatic.com/codereviewagent/medium-priority.svg)\n\nTo prevent potential null pointer dereferences, add a defensive null check for the `actions` pointer before accessing its elements.\n\n```c\njlong ToPlaybackStateActions(const bool* actions) {\n  if (!actions) {\n    return 0;\n  }\n```"
+    },
+    {
+      "id": 4673092966,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "starboard/android/shared/BUILD.gn",
+      "line": 339,
+      "original_line": 339,
+      "position": 4,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4673092966",
+      "body": "is the new file only used for AOSP?"
+    },
+    {
+      "id": 4682851681,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "starboard/android/shared/BUILD.gn",
+      "line": 339,
+      "original_line": 339,
+      "position": 4,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": 4673092966,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4682851681",
+      "body": "Yes, it's only built when `is_starboard` is true, replacing the ATV one."
+    },
+    {
+      "id": 4683804087,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": 56,
+      "original_line": 53,
+      "position": 56,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": 4636287340,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4683804087",
+      "body": "It's initialized before the reading thread is started. So this shouldn't be needed"
+    },
+    {
+      "id": 4683819586,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": null,
+      "original_line": 119,
+      "position": 1,
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "in_reply_to_id": 4636287359,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4683819586",
+      "body": "It should run only once as the starboard bridge is created once per process"
+    },
+    {
+      "id": 4683848187,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "starboard/android/shared/android_media_session_client_aosp.cc",
+      "line": 200,
+      "original_line": 200,
+      "position": 200,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": 4636287364,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4683848187",
+      "body": "Not applicable as the callbacks don't call back into the extension"
+    },
+    {
+      "id": 4683852894,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "starboard/android/shared/android_media_session_client_aosp.cc",
+      "line": 236,
+      "original_line": 236,
+      "position": 236,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": 4636287369,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4683852894",
+      "body": "Same as above."
+    },
+    {
+      "id": 4683917089,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": 42,
+      "original_line": 39,
+      "position": 42,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": 4636287376,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4683917089",
+      "body": "Don't think this is necessary. It's created once per process and is alive until the process exists, and the fields note that they're only used on the main looper."
+    },
+    {
+      "id": 4683944271,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": 59,
+      "original_line": 56,
+      "position": 59,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": 4636287382,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4683944271",
+      "body": "Keeping as is because getSystemService is relatively inexpensive and its delayed until audio focus is changed"
+    },
+    {
+      "id": 4683946819,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": null,
+      "original_line": 114,
+      "position": 1,
+      "commit_id": "946076ed50c605e25b3eff9a9c238ed45ae27cca",
+      "in_reply_to_id": 4636287388,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4683946819",
+      "body": "Same as above"
+    },
+    {
+      "id": 4683949399,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": 374,
+      "original_line": 270,
+      "position": 374,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": 4636287397,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4683949399",
+      "body": "Same as above"
+    },
+    {
+      "id": 4683959185,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "starboard/android/shared/android_media_session_client_aosp.cc",
+      "line": 47,
+      "original_line": 47,
+      "position": 47,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": 4636287410,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4683959185",
+      "body": "it's always passed an array member so it can't be null."
+    },
+    {
+      "id": 4684488826,
+      "user": {
+        "login": "human-3",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": 387,
+      "original_line": 283,
+      "position": 387,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4684488826",
+      "body": "Because `abandonAudioFocus()` clears mHasAudioFocus here, any update(PLAYING) that arrives afterward will call requestAudioFocus() and take focus back from the app that just claimed it.\n\nCobalt 25 avoided this by only requesting focus on state transitions into PLAYING, and after AUDIOFOCUS_LOSS requiring window focus (or an explicit user action) before re-requesting. Was dropping that guard intentional?"
+    },
+    {
+      "id": 4684500612,
+      "user": {
+        "login": "human-3",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardBridge.java",
+      "line": 48,
+      "original_line": 42,
+      "position": 13,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4684500612",
+      "body": "Two edge cases around suspend/resume that Cobalt 25 handled with a suspended flag:\n\n`beforeSuspend()` deactivates the session, but if Cobalt/the web app sends any trailing non-NONE update before finishing suspend, StarboardMediaSession.update() will recreate the session (and re-request audio focus if the state is PLAYING).\nOn resume, nothing restores the session until Cobalt happens to send another state change.\n\nIs it worth tracking suspended state (suppressing updates while suspended and re-applying the last state from beforeStartOrResume()), or have you verified both flows on-device?"
+    },
+    {
+      "id": 4698282848,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardMediaSession.java",
+      "line": 387,
+      "original_line": 283,
+      "position": 387,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": 4684488826,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4698282848",
+      "body": "Thanks for catching this! Added the guard."
+    },
+    {
+      "id": 4698310239,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "COLLABORATOR",
+      "path": "cobalt/aosp/apk/app/java/dev/cobalt/coat/StarboardBridge.java",
+      "line": 48,
+      "original_line": 42,
+      "position": 13,
+      "commit_id": "a3d7523e2e23cc11ab573fa8649b2042dae266bf",
+      "in_reply_to_id": 4684500612,
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#discussion_r4698310239",
+      "body": "Done. Now checking suspended and tracking last update."
+    }
+  ],
+  "issue": [
+    {
+      "id": 7024663269,
+      "user": {
+        "login": "github-actions[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#issuecomment-7024663269",
+      "body": "<!-- sticky-pull-request-comment: shepherd-report -->\n| Context | State | Description |\n|---|---|---|\n| CI / All Pass | ✅ PASS | All checks passed |\n| [CI / android](https://github.com/youtube/cobalt/actions/runs/45661901252) | ✅ PASS | Passed |\n| [CI / aosp](https://github.com/youtube/cobalt/actions/runs/45661901830) | ✅ PASS | Passed |\n| [CI / evergreen](https://github.com/youtube/cobalt/actions/runs/45661901672) | ✅ PASS | Passed |\n| [CI / linux](https://github.com/youtube/cobalt/actions/runs/45661901836) | ✅ PASS | Passed |\n| [CI / tvos](https://github.com/youtube/cobalt/actions/runs/45661900461) | ✅ PASS | Passed |"
+    },
+    {
+      "id": 7024668898,
+      "user": {
+        "login": "github-actions[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "html_url": "https://github.com/youtube/cobalt/pull/14113#issuecomment-7024668898",
+      "body": "### 🤖 Gemini Suggested Commit Message\n\n---\n\n```\nandroid: Publish web app media session on AOSP\n\nImplement the Starboard MediaSession extension for AOSP. This enables\nthe browser to publish the web app's media session to the Android\nsystem, allowing for integration with platform-level media controls.\n\nThis includes managing audio focus transitions and routing platform\nmedia actions—such as play, pause, and skipping—back to Cobalt. The\nchanges also ensure the media session is deactivated when the app is\nsuspended or when the session ends.\n\nBug: 583627308\n```\n\n---\n\n**💡 Pro Tips for a Better Commit Message:**\n\n1.  **Influence the Result:** Want to change the output? You can write **custom prompts or instructions** directly in the **Pull Request description**. The model uses that text to generate the message.\n2.  **Re-run the Generator:** Post a comment with: `/generate-commit-message`\n"
+    }
+  ]
+}

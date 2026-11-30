@@ -1,0 +1,263 @@
+{
+  "source": "firebase/firebase-js-sdk#10679",
+  "pull": {
+    "number": 10679,
+    "title": "fix(app-check): give up on a token exchange that never settles",
+    "body": "### Discussion\n\nFixes #10678\n\n### What was wrong\n\n`getToken()` keeps the exchange in flight in `state.exchangeTokenPromise`. Later callers await the same promise. Nothing limits how long it stays pending: the reCAPTCHA call, the script initialization, the exchange `fetch` and a custom provider callback can each stay pending forever. On the same app instance, later calls that need a fresh token wait for the pending exchange. This can stall the proactive refresher and the header lookup in Auth.\n\nIn a production tab that stayed in the background, `getToken()` stayed pending during observation. An Auth ID token refresh failed after about 30 seconds with `auth/network-request-failed`, and no request to `securetoken.googleapis.com` appeared in the Network panel.\n\n### What this changes\n\n- **A deadline on the shared exchange.** `startExchange()` in `internal-api.ts` owns the slot. When the 60-second exchange timer (`EXCHANGE_TOKEN_TIMEOUT`) fires, App Check rejects the shared promise and clears `state.exchangeTokenPromise`. Public `getToken()` rejects with `appCheck/exchange-timeout`. Internally, callers get a dummy token and `error`. On the normal provider path, they get the still valid token and `internalError` when one exists. A later call that needs a fresh token can retry. `startExchange()` sets the slot before provider code runs, so a provider that calls `getToken()` synchronously joins the exchange and does not start a second one.\n- **Late results of a timed-out exchange are ignored.** Each shared exchange gets an `AbortSignal`. The reCAPTCHA providers check it before they start the exchange request, and `exchangeToken()` passes it to `fetch`. If a request is already in flight, its late response cannot set or clear the provider's `_throttleData`. Without this change, a late 403 for an abandoned exchange can put a healthy app on the one-day throttle, and a late success can clear a real throttle.\n- **A stale success cannot hide a failed attestation.** All executions on the widget share its `callback` and `error-callback`. With two executions on one widget, a later success callback can overwrite an earlier failure, and the provider then exchanges the failed attestation. Each provider now records `ReCAPTCHAState.errorCount` before it requests the attestation. It rejects the result if `succeeded` is false or the count changed while it waited.\n\n`getLimitedUseToken()` still bypasses the shared exchange and its timer. It uses the same reCAPTCHA provider checks.\n\n### Why 60 seconds\n\nThe limit only has to end a wait that would otherwise last forever, so it can be generous. 60 seconds leaves room for a cold reCAPTCHA script load on a slow connection and for a slow custom provider. Remote Config also defaults `fetchTimeoutMillis` to 60 seconds. I am happy to change the value.\n\nNote the effect on Auth. On an online desktop browser, concurrent Auth refresh calls each have a 30-second timer, so more than one caller can time out while it waits for the same App Check exchange. Auth leaves its fetch callback running, so it can still send a request with a fallback token after App Check times out. A later refresh can recover without a reload if it gets a usable token.\n\n### Not in this change\n\n- Awaits outside the shared slot: `cachedTokenPromise`, the storage writes in `getToken()`, `getDebugToken()`, and the heartbeat header that Auth awaits first.\n- A `CustomProvider` callback gets no signal. App Check only ignores its late result.\n- Callbacks are not isolated per reCAPTCHA execution. An error callback can make every overlapping attestation on the same widget reject with `appCheck/recaptcha-error` before it reaches the exchange endpoint. This rejection does not set a throttle. Reading the count immediately before `execute()` makes that window smaller, but `recaptcha.getToken()` then has to return the count as well.\n- `Refresher.stop()` during an operation: on `main`, when the operation settles later, `process()` goes to `catch` and restarts the refresher, although it was stopped. An exchange that used to hang now settles, so it can reach this existing path. I can file a separate issue for it.\n- A back-off for foreground callers after a timeout, an `onerror` handler for the reCAPTCHA script loaders, and a public option for the limit.\n\n### Testing\n\n- The first commit adds five tests in `internal-api.test.ts` (`an exchange that never settles`) on top of `6e8b0eb9e`. With the fake clock advanced by five minutes, each one expects a waiting call to have settled. They fail on `main` and pass with the fix. They cover the provider path, recovery on the next call, two callers on one exchange, debug mode, and the case with a still valid token.\n- Other new tests cover the deadline boundary, and the late results and late failures of an abandoned exchange (slot, token, storage writes, listener calls). They also cover the late-403 and late-success throttle cases with the real provider and client, and the abort checks in the client, the providers and `recaptcha.ts`. The rest cover re-entry from a provider, a provider that throws synchronously, limited-use independence, and the stale-success cases.\n- I ran the App Check tests locally in Chromium: 141 passed in 8 files. The package's Vitest configuration selects Chromium, also in the Firefox CI job, and the WebKit core job skips App Check. With the new abort and throttle guards removed, 13 of the new tests fail.\n- `yarn lint` in `packages/app-check` is clean. I formatted the changed files with the repo's Prettier config. `yarn format` does not start on my local Node version, so the CI formatting check is the final check.\n\n### API Changes\n\nNo public API change. The API report adds an optional `signal` parameter to the two `@internal` reCAPTCHA provider methods. I compared the generated public declarations (`app-check-public.d.ts`) with a build of `main`, and they are identical.\n",
+    "user": {
+      "login": "human-1",
+      "type": "User"
+    },
+    "head": {
+      "sha": "8aa7192d1dc20af431af4aa8275b39aa3a7d858b",
+      "ref": "fix/app-check-exchange-timeout"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "comments": 1,
+    "review_comments": 2,
+    "changed_files": 16,
+    "draft": false
+  },
+  "files": [
+    {
+      "filename": ".changeset/app-check-exchange-timeout.md",
+      "status": "added",
+      "additions": 5,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,5 @@\n+---\n+'@firebase/app-check': patch\n+---\n+\n+App Check now gives up on a token exchange after 60 seconds, so later token requests can retry without a page reload. `getToken()` rejects with `appCheck/exchange-timeout` when this happens."
+    },
+    {
+      "filename": "common/api-review/app-check.api.md",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 2,
+      "patch": "@@ -81,7 +81,7 @@ export { PartialObserver }\n export class ReCaptchaEnterpriseProvider implements AppCheckProvider {\n     constructor(_siteKey: string);\n     // @internal\n-    getToken(isLimitedUse?: boolean): Promise<AppCheckTokenInternal>;\n+    getToken(isLimitedUse?: boolean, signal?: AbortSignal): Promise<AppCheckTokenInternal>;\n     // @internal (undocumented)\n     initialize(app: FirebaseApp): void;\n     // @internal (undocumented)\n@@ -92,7 +92,7 @@ export class ReCaptchaEnterpriseProvider implements AppCheckProvider {\n export class ReCaptchaV3Provider implements AppCheckProvider {\n     constructor(_siteKey: string);\n     // @internal\n-    getToken(isLimitedUse?: boolean): Promise<AppCheckTokenInternal>;\n+    getToken(isLimitedUse?: boolean, signal?: AbortSignal): Promise<AppCheckTokenInternal>;\n     // @internal (undocumented)\n     initialize(app: FirebaseApp): void;\n     // @internal (undocumented)"
+    },
+    {
+      "filename": "packages/app-check/src/client.test.ts",
+      "status": "modified",
+      "additions": 41,
+      "deletions": 1,
+      "patch": "@@ -23,7 +23,8 @@ import {\n   exchangeToken,\n   getExchangeRecaptchaEnterpriseTokenRequest\n } from './client';\n-import { FirebaseError } from '@firebase/util';\n+import { Provider } from '@firebase/component';\n+import { Deferred, FirebaseError } from '@firebase/util';\n import { ERROR_FACTORY, AppCheckError } from './errors';\n import { BASE_ENDPOINT } from './constants';\n \n@@ -94,6 +95,45 @@ describe('client', () => {\n     });\n   });\n \n+  it('passes the abort signal to fetch', async () => {\n+    fetchStub.mockResolvedValue({\n+      status: 200,\n+      json: async () => ({ token: 'fake-appcheck-token', ttl: '3.600s' })\n+    } as Response);\n+    const controller = new AbortController();\n+\n+    await exchangeToken(\n+      getExchangeRecaptchaV3TokenRequest(app, 'fake-custom-token'),\n+      getFakeHeartbeatServiceProvider(),\n+      controller.signal\n+    );\n+\n+    expect(fetchStub.mock.calls[0][1]?.signal).toBe(controller.signal);\n+  });\n+\n+  it('does not call fetch if the signal is aborted while waiting for the heartbeat', async () => {\n+    const heartbeatsHeader = new Deferred<string>();\n+    const heartbeatServiceProvider = {\n+      getImmediate: () => ({\n+        getHeartbeatsHeader: () => heartbeatsHeader.promise\n+      })\n+    } as unknown as Provider<'heartbeat'>;\n+    const controller = new AbortController();\n+\n+    const result = exchangeToken(\n+      getExchangeRecaptchaV3TokenRequest(app, 'fake-custom-token'),\n+      heartbeatServiceProvider,\n+      controller.signal\n+    );\n+    controller.abort();\n+    heartbeatsHeader.resolve('a/1.2.3');\n+\n+    await expect(result).rejects.toMatchObject({\n+      code: 'appCheck/exchange-timeout'\n+    });\n+    expect(fetchStub).not.toHaveBeenCalled();\n+  });\n+\n   it('throws when there is a network error', async () => {\n     const originalError = new TypeError('Network request failed');\n     fetchStub.mockRejectedValue(originalError);"
+    },
+    {
+      "filename": "packages/app-check/src/client.ts",
+      "status": "modified",
+      "additions": 6,
+      "deletions": 2,
+      "patch": "@@ -25,6 +25,7 @@ import { FirebaseApp } from '@firebase/app';\n import { ERROR_FACTORY, AppCheckError } from './errors';\n import { Provider } from '@firebase/component';\n import { AppCheckTokenInternal } from './types';\n+import { throwIfGivenUp } from './util';\n \n /**\n  * Response JSON returned from AppCheck server endpoint.\n@@ -42,7 +43,8 @@ interface AppCheckRequest {\n \n export async function exchangeToken(\n   { url, body }: AppCheckRequest,\n-  heartbeatServiceProvider: Provider<'heartbeat'>\n+  heartbeatServiceProvider: Provider<'heartbeat'>,\n+  signal?: AbortSignal\n ): Promise<AppCheckTokenInternal> {\n   const headers: HeadersInit = {\n     'Content-Type': 'application/json'\n@@ -60,8 +62,10 @@ export async function exchangeToken(\n   const options: RequestInit = {\n     method: 'POST',\n     body: JSON.stringify(body),\n-    headers\n+    headers,\n+    signal\n   };\n+  throwIfGivenUp(signal);\n   let response;\n   try {\n     response = await fetch(url, options);"
+    },
+    {
+      "filename": "packages/app-check/src/constants.ts",
+      "status": "modified",
+      "additions": 7,
+      "deletions": 0,
+      "patch": "@@ -39,6 +39,13 @@ export const TOKEN_REFRESH_TIME = {\n   RETRIAL_MAX_WAIT: 16 * 60 * 1000\n };\n \n+/**\n+ * How long one token exchange (attestation plus the call to the exchange\n+ * endpoint) may take before App Check gives up on it. This is currently\n+ * 60 seconds.\n+ */\n+export const EXCHANGE_TOKEN_TIMEOUT = 60 * 1000;\n+\n /**\n  * One day in millis, for certain error code backoffs.\n  */"
+    },
+    {
+      "filename": "packages/app-check/src/errors.ts",
+      "status": "modified",
+      "additions": 6,
+      "deletions": 2,
+      "patch": "@@ -28,7 +28,8 @@ export const enum AppCheckError {\n   STORAGE_WRITE = 'storage-set',\n   RECAPTCHA_ERROR = 'recaptcha-error',\n   INITIAL_THROTTLE = 'initial-throttle',\n-  THROTTLED = 'throttled'\n+  THROTTLED = 'throttled',\n+  EXCHANGE_TIMEOUT = 'exchange-timeout'\n }\n \n const ERRORS: ErrorMap<AppCheckError> = {\n@@ -56,7 +57,9 @@ const ERRORS: ErrorMap<AppCheckError> = {\n     'Error thrown when writing to storage. Original error: {$originalErrorMessage}.',\n   [AppCheckError.RECAPTCHA_ERROR]: 'ReCAPTCHA error.',\n   [AppCheckError.INITIAL_THROTTLE]: `{$httpStatus} error. Attempts allowed again after {$time}`,\n-  [AppCheckError.THROTTLED]: `Requests throttled due to previous {$httpStatus} error. Attempts allowed again after {$time}`\n+  [AppCheckError.THROTTLED]: `Requests throttled due to previous {$httpStatus} error. Attempts allowed again after {$time}`,\n+  [AppCheckError.EXCHANGE_TIMEOUT]:\n+    'Timed out after {$timeoutMillis} ms waiting for an App Check token.'\n };\n \n interface ErrorParams {\n@@ -70,6 +73,7 @@ interface ErrorParams {\n   [AppCheckError.STORAGE_WRITE]: { originalErrorMessage?: string };\n   [AppCheckError.INITIAL_THROTTLE]: { time: string; httpStatus: number };\n   [AppCheckError.THROTTLED]: { time: string; httpStatus: number };\n+  [AppCheckError.EXCHANGE_TIMEOUT]: { timeoutMillis: number };\n }\n \n export const ERROR_FACTORY = new ErrorFactory<AppCheckError, ErrorParams>("
+    },
+    {
+      "filename": "packages/app-check/src/internal-api.test.ts",
+      "status": "modified",
+      "additions": 627,
+      "deletions": 4,
+      "patch": "@@ -40,11 +40,20 @@ import {\n   setInitialState,\n   getDebugState\n } from './state';\n-import { AppCheckTokenListener } from './public-types';\n-import { Deferred } from '@firebase/util';\n-import { ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } from './providers';\n+import { AppCheckToken, AppCheckTokenListener } from './public-types';\n+import { Deferred, FirebaseError } from '@firebase/util';\n+import {\n+  CustomProvider,\n+  ReCaptchaEnterpriseProvider,\n+  ReCaptchaV3Provider\n+} from './providers';\n import { AppCheckService } from './factory';\n-import { ListenerType } from './types';\n+import {\n+  AppCheckTokenInternal,\n+  AppCheckTokenResult,\n+  ListenerType\n+} from './types';\n+import { EXCHANGE_TOKEN_TIMEOUT } from './constants';\n import { AppCheckError, ERROR_FACTORY } from './errors';\n \n import * as storage from './storage';\n@@ -523,6 +532,620 @@ describe('internal api', () => {\n       });\n     });\n \n+    describe('an exchange that never settles', () => {\n+      // Longer than any deadline the exchange could reasonably use.\n+      const LONG_WAIT = 5 * 60 * 1000;\n+\n+      // Replaces the reCAPTCHA call with one that never returns. The returned\n+      // Deferred resolves once the call has started.\n+      function stubLostRecaptchaToken(): {\n+        spy: MockInstance;\n+        started: Deferred<void>;\n+      } {\n+        const started = new Deferred<void>();\n+        const spy = vi.spyOn(recaptcha, 'getToken').mockImplementation(() => {\n+          started.resolve();\n+          return new Promise(() => {});\n+        });\n+        return { spy, started };\n+      }\n+\n+      function trackSettled(promise: Promise<unknown>): () => boolean {\n+        let settled = false;\n+        void promise.then(() => {\n+          settled = true;\n+        });\n+        return () => settled;\n+      }\n+\n+      it('releases the caller with a timeout error', async () => {\n+        vi.useFakeTimers({ now: 0 });\n+        vi.spyOn(logger, 'error').mockImplementation(() => {});\n+        const appCheck = initializeAppCheck(app, {\n+          provider: new ReCaptchaV3Provider(FAKE_SITE_KEY)\n+        });\n+        const { spy, started } = stubLostRecaptchaToken();\n+        const exchangeSpy = vi.spyOn(client, 'exchangeToken');\n+\n+        const resultPromise = getToken(appCheck as AppCheckService);\n+        await started.promise;\n+\n+        expect(spy).toHaveBeenCalledTimes(1);\n+        expect(getStateReference(app).exchangeTokenPromise).toBeInstanceOf(\n+          Promise\n+        );\n+\n+        const isSettled = trackSettled(resultPromise);\n+        await vi.advanceTimersByTimeAsync(LONG_WAIT);\n+        expect(isSettled()).toBe(true);\n+\n+        const result = await resultPromise;\n+        expect(result.token).toBe(formatDummyToken(defaultTokenErrorData));\n+        expect((result.error as FirebaseError).code).toBe(\n+          'appCheck/exchange-timeout'\n+        );\n+        expect(getStateReference(app).exchangeTokenPromise).toBeUndefined();\n+        expect(exchangeSpy).not.toHa"
+    },
+    {
+      "filename": "packages/app-check/src/internal-api.ts",
+      "status": "modified",
+      "additions": 53,
+      "deletions": 19,
+      "patch": "@@ -23,14 +23,14 @@ import {\n   ListenerType\n } from './types';\n import { AppCheckTokenListener } from './public-types';\n-import { getStateReference } from './state';\n-import { TOKEN_REFRESH_TIME } from './constants';\n+import { AppCheckState, getStateReference } from './state';\n+import { EXCHANGE_TOKEN_TIMEOUT, TOKEN_REFRESH_TIME } from './constants';\n import { Refresher } from './proactive-refresh';\n-import { ensureActivated } from './util';\n+import { ensureActivated, exchangeTimeoutError } from './util';\n import { exchangeToken, getExchangeDebugTokenRequest } from './client';\n import { writeTokenToStorage } from './storage';\n import { getDebugToken, isDebugMode } from './debug';\n-import { base64, FirebaseError } from '@firebase/util';\n+import { base64, Deferred, FirebaseError } from '@firebase/util';\n import { logger } from './logger';\n import { AppCheckService } from './factory';\n import { AppCheckError } from './errors';\n@@ -53,6 +53,39 @@ export function formatDummyToken(\n   );\n }\n \n+/**\n+ * Makes `exchange` the exchange in flight and returns it. App Check gives\n+ * up on it after EXCHANGE_TOKEN_TIMEOUT: callers are released with an\n+ * error and `signal` is aborted. An exchange that never settles (for\n+ * example a reCAPTCHA call lost while the tab was in the background) can\n+ * then no longer block every later getToken() call.\n+ */\n+function startExchange(\n+  state: AppCheckState,\n+  exchange: (signal: AbortSignal) => Promise<AppCheckTokenInternal>\n+): Promise<AppCheckTokenInternal> {\n+  const result = new Deferred<AppCheckTokenInternal>();\n+  const controller = new AbortController();\n+  const timer = setTimeout(() => {\n+    result.reject(exchangeTimeoutError());\n+    controller.abort();\n+  }, EXCHANGE_TOKEN_TIMEOUT);\n+  const inFlight = result.promise.finally(() => {\n+    clearTimeout(timer);\n+    // Clear promise when settled - either resolved or rejected.\n+    state.exchangeTokenPromise = undefined;\n+  });\n+  // Publish the slot before running provider code, so a provider that\n+  // calls getToken() synchronously joins this exchange.\n+  state.exchangeTokenPromise = inFlight;\n+  try {\n+    exchange(controller.signal).then(result.resolve, result.reject);\n+  } catch (e) {\n+    result.reject(e);\n+  }\n+  return inFlight;\n+}\n+\n /**\n  * This function always resolves.\n  * The result will contain an error field if there is any error.\n@@ -120,18 +153,19 @@ export async function getToken(\n     try {\n       const debugToken = await getDebugToken();\n       // Avoid making another call to the exchange endpoint if one is in flight.\n-      if (!state.exchangeTokenPromise) {\n-        state.exchangeTokenPromise = exchangeToken(\n-          getExchangeDebugTokenRequest(app, debugToken),\n-          appCheck.heartbeatServiceProvider\n-        ).finally(() => {\n-          // Clear promise when settled - either resolved or rejected.\n-          state.exchangeTokenPromise = undefined;\n-        });\n+      let exchangePromise = state.exchangeTokenPromise;\n+      if"
+    },
+    {
+      "filename": "packages/app-check/src/providers.test.ts",
+      "status": "modified",
+      "additions": 196,
+      "deletions": 1,
+      "patch": "@@ -16,8 +16,9 @@\n  */\n \n import { getFakeGreCAPTCHA, getFullApp } from '../test/util';\n-import { FirebaseError } from '@firebase/util';\n+import { Deferred, FirebaseError } from '@firebase/util';\n import { AppCheckError } from './errors';\n+import { AppCheckTokenInternal } from './types';\n import {\n   clearState,\n   DEFAULT_STATE,\n@@ -33,6 +34,12 @@ import { ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } from './providers';\n vi.mock('./client', { spy: true });\n vi.mock('./recaptcha', { spy: true });\n \n+const fakeToken: AppCheckTokenInternal = {\n+  token: 'fake-exchange-token',\n+  issuedAtTimeMillis: 0,\n+  expireTimeMillis: 10\n+};\n+\n describe('ReCaptchaV3Provider', () => {\n   let app: FirebaseApp;\n \n@@ -150,6 +157,100 @@ describe('ReCaptchaV3Provider', () => {\n     const token = await provider.getToken();\n     expect(token.token).toBe('fake-exchange-token');\n   });\n+\n+  it('getToken() passes the signal to the attestation and the exchange', async () => {\n+    const provider = new ReCaptchaV3Provider('fake-site-key');\n+    const attestationSpy = vi\n+      .spyOn(recaptcha, 'getToken')\n+      .mockResolvedValue('fake-recaptcha-token');\n+    const exchangeTokenStub = vi\n+      .spyOn(client, 'exchangeToken')\n+      .mockResolvedValue(fakeToken);\n+    provider.initialize(app);\n+    getStateReference(app).reCAPTCHAState!.succeeded = true;\n+    const { signal } = new AbortController();\n+\n+    await provider.getToken(false, signal);\n+\n+    expect(attestationSpy).toHaveBeenCalledWith(app, signal);\n+    expect(exchangeTokenStub.mock.calls[0][2]).toBe(signal);\n+  });\n+\n+  it('getToken() makes no exchange request if given up before the attestation returns', async () => {\n+    const provider = new ReCaptchaV3Provider('fake-site-key');\n+    const attestation = new Deferred<string>();\n+    vi.spyOn(recaptcha, 'getToken').mockReturnValue(attestation.promise);\n+    const exchangeTokenSpy = vi.spyOn(client, 'exchangeToken');\n+    const fetchSpy = vi\n+      .spyOn(window, 'fetch')\n+      .mockRejectedValue(new Error('unexpected request'));\n+    provider.initialize(app);\n+    getStateReference(app).reCAPTCHAState!.succeeded = true;\n+    const controller = new AbortController();\n+\n+    const result = provider.getToken(false, controller.signal);\n+    controller.abort();\n+    attestation.resolve('fake-recaptcha-token');\n+\n+    await expect(result).rejects.toMatchObject({\n+      code: 'appCheck/exchange-timeout'\n+    });\n+    expect(exchangeTokenSpy).not.toHaveBeenCalled();\n+    expect(fetchSpy).not.toHaveBeenCalled();\n+  });\n+\n+  it('getToken() is not throttled by an error that arrives after it was given up on', async () => {\n+    const provider = new ReCaptchaV3Provider('fake-site-key');\n+    const exchange = new Deferred<AppCheckTokenInternal>();\n+    const exchangeTokenStub = vi\n+      .spyOn(client, 'exchangeToken')\n+      .mockReturnValue(exchange.promise);\n+    provider.initialize(app);\n+    getStateReference(app).reCAPTCHAState!.succeeded = true;\n+    const co"
+    },
+    {
+      "filename": "packages/app-check/src/providers.ts",
+      "status": "modified",
+      "additions": 59,
+      "deletions": 21,
+      "patch": "@@ -37,7 +37,7 @@ import {\n } from './recaptcha';\n import { getStateReference } from './state';\n import { AppCheckProvider, AppCheckTokenInternal, ThrottleData } from './types';\n-import { getDurationString } from './util';\n+import { getDurationString, throwIfGivenUp } from './util';\n \n /**\n  * App Check provider that can obtain a reCAPTCHA V3 token and exchange it\n@@ -64,22 +64,33 @@ export class ReCaptchaV3Provider implements AppCheckProvider {\n    * @internal\n    */\n   async getToken(\n-    isLimitedUse: boolean = false\n+    isLimitedUse: boolean = false,\n+    signal?: AbortSignal\n   ): Promise<AppCheckTokenInternal> {\n     throwIfThrottled(this._throttleData);\n \n     // Top-level `getToken()` has already checked that App Check is initialized\n     // and therefore this._app and this._heartbeatServiceProvider are available.\n-    const attestedClaimsToken = await getReCAPTCHAToken(this._app!).catch(\n-      _e => {\n-        // reCaptcha.execute() throws null which is not very descriptive.\n-        throw ERROR_FACTORY.create(AppCheckError.RECAPTCHA_ERROR);\n-      }\n-    );\n+    const errorCountBefore = getStateReference(this._app!).reCAPTCHAState\n+      ?.errorCount;\n+    const attestedClaimsToken = await getReCAPTCHAToken(\n+      this._app!,\n+      signal\n+    ).catch(_e => {\n+      // reCaptcha.execute() throws null which is not very descriptive.\n+      throw ERROR_FACTORY.create(AppCheckError.RECAPTCHA_ERROR);\n+    });\n     // Check if a failure state was set by the recaptcha \"error-callback\".\n-    if (!getStateReference(this._app!).reCAPTCHAState?.succeeded) {\n+    // `succeeded` alone is not enough: the widget's callbacks are shared by\n+    // every execution, so a later success callback can overwrite a failure.\n+    const reCAPTCHAState = getStateReference(this._app!).reCAPTCHAState;\n+    if (\n+      !reCAPTCHAState?.succeeded ||\n+      reCAPTCHAState.errorCount !== errorCountBefore\n+    ) {\n       throw ERROR_FACTORY.create(AppCheckError.RECAPTCHA_ERROR);\n     }\n+    throwIfGivenUp(signal);\n     let result;\n     try {\n       const request = getExchangeRecaptchaV3TokenRequest(\n@@ -89,9 +100,15 @@ export class ReCaptchaV3Provider implements AppCheckProvider {\n       if (isLimitedUse) {\n         request.body['limited_use'] = true;\n       }\n-      result = await exchangeToken(request, this._heartbeatServiceProvider!);\n+      result = await exchangeToken(\n+        request,\n+        this._heartbeatServiceProvider!,\n+        signal\n+      );\n     } catch (e) {\n+      // An attempt that was given up on must not change the throttle state.\n       if (\n+        !signal?.aborted &&\n         (e as FirebaseError).code?.includes(AppCheckError.FETCH_STATUS_ERROR)\n       ) {\n         this._throttleData = setBackoff(\n@@ -109,7 +126,9 @@ export class ReCaptchaV3Provider implements AppCheckProvider {\n       }\n     }\n     // If successful, clear throttle data.\n-    this._throttleData = null;\n+    if (!signal?.aborted) {\n+      this._throttleData = null;\n+    }\n  "
+    },
+    {
+      "filename": "packages/app-check/src/recaptcha.test.ts",
+      "status": "modified",
+      "additions": 175,
+      "deletions": 0,
+      "patch": "@@ -15,6 +15,7 @@\n  * limitations under the License.\n  */\n \n+import type { MockInstance } from 'vitest';\n import { deleteApp, FirebaseApp } from '@firebase/app';\n import {\n   getFullApp,\n@@ -29,6 +30,7 @@ import {\n   initializeV3,\n   initializeEnterprise,\n   getToken,\n+  GreCAPTCHARenderOption,\n   GreCAPTCHATopLevel,\n   RECAPTCHA_URL,\n   RECAPTCHA_ENTERPRISE_URL\n@@ -240,4 +242,177 @@ describe('recaptcha', () => {\n       expect(token).toBe('fake-recaptcha-token');\n     });\n   });\n+\n+  describe('getToken() - attempts given up on and stale callbacks', () => {\n+    // A grecaptcha whose execute() calls are settled by the test and whose\n+    // ready() callbacks can be held back, to stand in for a script that\n+    // loads late.\n+    function getControlledGreCAPTCHA(holdReady: boolean): {\n+      fake: GreCAPTCHATopLevel;\n+      executions: Array<Deferred<string>>;\n+      executeSpy: MockInstance;\n+      pendingReady: Array<() => void>;\n+      setHoldReady: (hold: boolean) => void;\n+      getRenderParams: () => GreCAPTCHARenderOption;\n+    } {\n+      const fake = getFakeGreCAPTCHA() as GreCAPTCHATopLevel;\n+      const pendingReady: Array<() => void> = [];\n+      let hold = holdReady;\n+      fake.ready = callback => {\n+        if (hold) {\n+          pendingReady.push(callback);\n+        } else {\n+          callback();\n+        }\n+      };\n+      let renderParams: GreCAPTCHARenderOption | undefined;\n+      vi.spyOn(fake, 'render').mockImplementation((_container, params) => {\n+        renderParams = params;\n+        return 'fake_widget_1';\n+      });\n+      const executions: Array<Deferred<string>> = [];\n+      const executeSpy = vi.spyOn(fake, 'execute').mockImplementation(() => {\n+        const execution = new Deferred<string>();\n+        executions.push(execution);\n+        return execution.promise;\n+      });\n+      return {\n+        fake,\n+        executions,\n+        executeSpy,\n+        pendingReady,\n+        setHoldReady: value => {\n+          hold = value;\n+          if (!hold) {\n+            pendingReady.splice(0).forEach(callback => callback());\n+          }\n+        },\n+        getRenderParams: () => renderParams!\n+      };\n+    }\n+\n+    async function until(condition: () => boolean): Promise<void> {\n+      for (let i = 0; i < 100 && !condition(); i++) {\n+        await new Promise(resolve => setTimeout(resolve, 0));\n+      }\n+      expect(condition()).toBe(true);\n+    }\n+\n+    it('does not call execute for attempts given up on before the script initialised', async () => {\n+      const { fake, executeSpy, setHoldReady } = getControlledGreCAPTCHA(true);\n+      const readySpy = vi.spyOn(fake, 'ready');\n+      self.grecaptcha = fake;\n+      initializeAppCheck(app, {\n+        provider: new ReCaptchaV3Provider(FAKE_SITE_KEY)\n+      });\n+      const controllers = [\n+        new AbortController(),\n+        new AbortController(),\n+        new AbortController()\n+      ];\n+      const attempts = controllers.map(controller =>\n+        getToken(app, contro"
+    },
+    {
+      "filename": "packages/app-check/src/recaptcha.ts",
+      "status": "modified",
+      "additions": 19,
+      "deletions": 4,
+      "patch": "@@ -18,7 +18,12 @@\n import { FirebaseApp, _setTrustedScriptSrc } from '@firebase/app';\n import { getStateReference } from './state';\n import { Deferred } from '@firebase/util';\n-import { getRecaptcha, ensureActivated } from './util';\n+import {\n+  getRecaptcha,\n+  ensureActivated,\n+  exchangeTimeoutError,\n+  throwIfGivenUp\n+} from './util';\n \n export const RECAPTCHA_URL = 'https://www.google.com/recaptcha/api.js';\n export const RECAPTCHA_ENTERPRISE_URL =\n@@ -111,17 +116,25 @@ function makeDiv(app: FirebaseApp): string {\n   return divId;\n }\n \n-export async function getToken(app: FirebaseApp): Promise<string> {\n+export async function getToken(\n+  app: FirebaseApp,\n+  signal?: AbortSignal\n+): Promise<string> {\n   ensureActivated(app);\n \n   // ensureActivated() guarantees that reCAPTCHAState is set\n   const reCAPTCHAState = getStateReference(app).reCAPTCHAState!;\n   const recaptcha = await reCAPTCHAState.initialized.promise;\n+  throwIfGivenUp(signal);\n \n-  return new Promise((resolve, _reject) => {\n+  return new Promise((resolve, reject) => {\n     // Updated after initialization is complete.\n     const reCAPTCHAState = getStateReference(app).reCAPTCHAState!;\n     recaptcha.ready(() => {\n+      if (signal?.aborted) {\n+        reject(exchangeTimeoutError());\n+        return;\n+      }\n       resolve(\n         // widgetId is guaranteed to be available if reCAPTCHAState.initialized.promise resolved.\n         recaptcha.execute(reCAPTCHAState.widgetId!, {\n@@ -152,7 +165,9 @@ function renderInvisibleWidget(\n     },\n     // Failure callback - set state\n     'error-callback': () => {\n-      getStateReference(app).reCAPTCHAState!.succeeded = false;\n+      const reCAPTCHAState = getStateReference(app).reCAPTCHAState!;\n+      reCAPTCHAState.succeeded = false;\n+      reCAPTCHAState.errorCount = (reCAPTCHAState.errorCount ?? 0) + 1;\n     }\n   });\n "
+    },
+    {
+      "filename": "packages/app-check/src/state.ts",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 0,
+      "patch": "@@ -41,6 +41,9 @@ export interface ReCAPTCHAState {\n   widgetId?: string;\n   // True if the most recent recaptcha check succeeded.\n   succeeded?: boolean;\n+  // Number of error callbacks seen so far, to detect a failure during an\n+  // execution even if a later success callback overwrote `succeeded`.\n+  errorCount?: number;\n }\n \n export interface DebugState {"
+    },
+    {
+      "filename": "packages/app-check/src/types.ts",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 1,
+      "patch": "@@ -70,7 +70,10 @@ export interface AppCheckProvider {\n    * Returns an App Check token.\n    * @internal\n    */\n-  getToken: (isLimitedUse?: boolean) => Promise<AppCheckTokenInternal>;\n+  getToken: (\n+    isLimitedUse?: boolean,\n+    signal?: AbortSignal\n+  ) => Promise<AppCheckTokenInternal>;\n   /**\n    * @internal\n    */"
+    },
+    {
+      "filename": "packages/app-check/src/util.ts",
+      "status": "modified",
+      "additions": 17,
+      "deletions": 0,
+      "patch": "@@ -19,6 +19,8 @@ import { GreCAPTCHA } from './recaptcha';\n import { getStateReference } from './state';\n import { ERROR_FACTORY, AppCheckError } from './errors';\n import { FirebaseApp } from '@firebase/app';\n+import { FirebaseError } from '@firebase/util';\n+import { EXCHANGE_TOKEN_TIMEOUT } from './constants';\n \n export function getRecaptcha(\n   isEnterprise: boolean = false\n@@ -37,6 +39,21 @@ export function ensureActivated(app: FirebaseApp): void {\n   }\n }\n \n+export function exchangeTimeoutError(): FirebaseError {\n+  return ERROR_FACTORY.create(AppCheckError.EXCHANGE_TIMEOUT, {\n+    timeoutMillis: EXCHANGE_TOKEN_TIMEOUT\n+  });\n+}\n+\n+/**\n+ * Throws if App Check has given up on the exchange that `signal` belongs to.\n+ */\n+export function throwIfGivenUp(signal?: AbortSignal): void {\n+  if (signal?.aborted) {\n+    throw exchangeTimeoutError();\n+  }\n+}\n+\n export function getDurationString(durationInMillis: number): string {\n   const totalSeconds = Math.round(durationInMillis / 1000);\n   const days = Math.floor(totalSeconds / (3600 * 24));"
+    },
+    {
+      "filename": "packages/app-check/test/util.ts",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 1,
+      "patch": "@@ -74,7 +74,8 @@ export function getFullApp(): FirebaseApp {\n       'heartbeat',\n       () => {\n         return {\n-          triggerHeartbeat: () => {}\n+          triggerHeartbeat: () => {},\n+          getHeartbeatsHeader: () => Promise.resolve('a/1.2.3')\n         } as any;\n       },\n       ComponentType.PUBLIC"
+    }
+  ],
+  "commits": [
+    {
+      "message": "test(app-check): show that a token exchange that never settles blocks later calls",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "fix(app-check): give up on a token exchange that never settles",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "docs(app-check): name the exchange-timeout error code in the changeset",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    }
+  ],
+  "reviews": [
+    {
+      "id": 6072567791,
+      "user": {
+        "login": "gemini-code-assist[bot]",
+        "type": "Bot"
+      },
+      "state": "COMMENTED",
+      "body": "## Code Review\n\nThis pull request introduces a 60-second timeout mechanism for App Check token exchanges to prevent stuck exchanges from blocking subsequent token requests. It adds an optional AbortSignal parameter to the getToken and exchangeToken methods, manages the timeout using an AbortController, and introduces a new appCheck/exchange-timeout error. Additionally, it improves reCAPTCHA error handling by tracking an errorCount to prevent stale success callbacks from overwriting failures. I have no feedback to provide as there are no review comments and the implementation is robust and well-tested.",
+      "commit_id": "b11190b458d25cc821cc4d5dac29eb87065df4c3",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6106039963,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "b11190b458d25cc821cc4d5dac29eb87065df4c3",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6106052852,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "AI-assisted review comment:\n\nThanks for the thorough write-up and tests. An agent ran the `@firebase/app-check` and `@firebase/app-check-compat` builds, lint, and browser tests locally (141 and 11 tests passed) and confirmed that the five tests in the first commit fail without the fix. One small changeset suggestion inline.",
+      "commit_id": "b11190b458d25cc821cc4d5dac29eb87065df4c3",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6108790318,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "8aa7192d1dc20af431af4aa8275b39aa3a7d858b",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6116887995,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "APPROVED",
+      "body": "Thanks! Approved pending required CI checks.",
+      "commit_id": "8aa7192d1dc20af431af4aa8275b39aa3a7d858b",
+      "author_association": "CONTRIBUTOR"
+    }
+  ],
+  "inline": [
+    {
+      "id": 4734268944,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": ".changeset/app-check-exchange-timeout.md",
+      "line": null,
+      "original_line": 5,
+      "position": 1,
+      "commit_id": "b11190b458d25cc821cc4d5dac29eb87065df4c3",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/firebase/firebase-js-sdk/pull/10679#discussion_r4734268944",
+      "body": "AI-assisted review comment:\n\nPublic `getToken()` can now reject with a new error code, `appCheck/exchange-timeout`, where before it never settled. Apps that check App Check error codes may want to know about it.\n\nSuggestion: mention the new code in the changeset, for example: \"App Check now gives up on a token exchange after 60 seconds, so later token requests can retry without a page reload. `getToken()` rejects with `appCheck/exchange-timeout` when this happens.\""
+    },
+    {
+      "id": 4736488941,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": ".changeset/app-check-exchange-timeout.md",
+      "line": null,
+      "original_line": 5,
+      "position": 1,
+      "commit_id": "b11190b458d25cc821cc4d5dac29eb87065df4c3",
+      "in_reply_to_id": 4734268944,
+      "html_url": "https://github.com/firebase/firebase-js-sdk/pull/10679#discussion_r4736488941",
+      "body": "Thanks, updated the changeset with your wording in 8aa7192d1."
+    }
+  ],
+  "issue": [
+    {
+      "id": 7189570428,
+      "user": {
+        "login": "changeset-bot[bot]",
+        "type": "Bot"
+      },
+      "author_association": "NONE",
+      "html_url": "https://github.com/firebase/firebase-js-sdk/pull/10679#issuecomment-7189570428",
+      "body": "### 🦋 Changeset detected\n\nLatest commit: 8aa7192d1dc20af431af4aa8275b39aa3a7d858b\n\n**The changes in this PR will be included in the next version bump.**\n\n<details><summary>This PR includes changesets to release 3 packages</summary>\n\n  | Name                       | Type  |\n| -------------------------- | ----- |\n| @firebase/app-check        | Patch |\n| @firebase/app-check-compat | Patch |\n| firebase                   | Patch |\n\n</details>\n\nNot sure what this means? [Click here to learn what changesets are](https://changesets.dev/faq).\n\n[Click here if you're a maintainer who wants to add another changeset to this PR](https://github.com/human-1/firebase-js-sdk/new/fix/app-check-exchange-timeout?filename=.changeset/tasty-bottles-roll.md&value=---%0A%22%40firebase%2Fapp-check%22%3A%20patch%0A---%0A%0Afix(app-check)%3A%20give%20up%20on%20a%20token%20exchange%20that%20never%20settles%0A)\n\n"
+    }
+  ]
+}

@@ -364,3 +364,130 @@ describe('admin SPA hosting', () => {
     expect((await get(s.app, '/admin/app.js')).status).toBe(404);
   });
 });
+
+describe('reviewer comparison admin API', () => {
+  async function admin() {
+    const s = setup();
+    await s.store.putAdmin(1, { login: 'owner', firstLoginAt: 't' });
+    const cookie = s.cookieFor(1, 'owner');
+    return { ...s, cookie, csrf: s.csrfOf(cookie), h: { cookie } };
+  }
+  const post = (a: Awaited<ReturnType<typeof admin>>, path: string, body: unknown, csrf = true) =>
+    a.app.request(path, {
+      method: 'POST',
+      headers: {
+        ...a.h,
+        'content-type': 'application/json',
+        ...(csrf ? { 'x-csrf': a.csrf } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+
+  it('404 for anonymous callers on every compare endpoint', async () => {
+    const { app } = setup();
+    for (const p of ['/api/admin/view/compare', '/api/admin/compare/calibration'])
+      expect((await get(app, p)).status).toBe(404);
+    for (const p of ['/api/admin/compare/label', '/api/admin/compare/bot-class']) {
+      expect((await app.request(p, { method: 'POST', body: '{}' })).status).toBe(404);
+    }
+  });
+
+  it('the compare view runs all its parameterized queries with validated filters', async () => {
+    const a = await admin();
+    const res = await get(
+      a.app,
+      '/api/admin/view/compare?from=2026-11-01&to=2026-11-10&cls=ai&quadrant=reviewer_only_in_scope',
+      a.h,
+    );
+    expect(res.status).toBe(200);
+    const names = a.analytics.calls.map((c) => c.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'compare.summary',
+        'compare.by_check',
+        'compare.by_category',
+        'compare.by_reviewer',
+        'compare.slices',
+        'compare.coverage',
+        'compare.unknown_bots',
+        'compare.items',
+      ]),
+    );
+    expect(a.analytics.calls.find((c) => c.name === 'compare.items')?.params).toMatchObject({
+      cls: 'ai',
+      quadrant: 'reviewer_only_in_scope',
+    });
+    expect((await get(a.app, '/api/admin/view/compare?cls=robot', a.h)).status).toBe(400);
+    expect((await get(a.app, "/api/admin/view/compare?quadrant=x';DROP", a.h)).status).toBe(400);
+  });
+
+  it('labels need CSRF, a valid item id and a value that matches the label type', async () => {
+    const a = await admin();
+    const ok = { item_id: 'a'.repeat(20), label_type: 'match', value: 'correct' };
+    expect((await post(a, '/api/admin/compare/label', ok, false)).status).toBe(403);
+    expect((await post(a, '/api/admin/compare/label', ok)).status).toBe(200);
+    expect((await post(a, '/api/admin/compare/label', { ...ok, item_id: 'short' })).status).toBe(
+      400,
+    );
+    expect(
+      (await post(a, '/api/admin/compare/label', { ...ok, value: 'true_positive' })).status,
+    ).toBe(400);
+    expect(
+      (
+        await post(a, '/api/admin/compare/label', {
+          item_id: 'b'.repeat(20),
+          label_type: 'finding_truth',
+          value: 'false_positive',
+        })
+      ).status,
+    ).toBe(200);
+    expect((a.store as unknown as { labels: Map<string, unknown> }).labels.size).toBe(2);
+  });
+
+  it('calibration reports precision with its sample size', async () => {
+    const a = await admin();
+    for (const [i, v] of ['correct', 'correct', 'correct', 'wrong'].entries())
+      await post(a, '/api/admin/compare/label', {
+        item_id: String(i).repeat(20),
+        label_type: 'match',
+        value: v,
+      });
+    const cal = await (await get(a.app, '/api/admin/compare/calibration', a.h)).json();
+    expect(cal.match).toEqual({ n: 4, precision: 0.75 });
+    expect(cal.category).toEqual({ n: 0, precision: null });
+    expect(cal.min_n_for_ratios).toBe(20);
+  });
+
+  it('classifies an unknown bot (CSRF + validation) and the override is used by the engine', async () => {
+    const a = await admin();
+    expect(
+      (
+        await post(
+          a,
+          '/api/admin/compare/bot-class',
+          { login: 'strix-security[bot]', class: 'ai_reviewer', product: 'Strix' },
+          false,
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (await post(a, '/api/admin/compare/bot-class', { login: 'bad login!', class: 'ai_reviewer' }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await post(a, '/api/admin/compare/bot-class', { login: 'human', class: 'robot' })).status,
+    ).toBe(400);
+    expect(
+      (
+        await post(a, '/api/admin/compare/bot-class', {
+          login: 'strix-security[bot]',
+          class: 'ai_reviewer',
+          product: 'Strix',
+        })
+      ).status,
+    ).toBe(200);
+    expect(await a.store.getBotOverrides()).toEqual({
+      'strix-security[bot]': { class: 'ai_reviewer', product: 'Strix' },
+    });
+  });
+});

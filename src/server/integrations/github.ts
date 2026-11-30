@@ -1,4 +1,6 @@
+import type { CommentBundle } from '../../core/compare/types.ts';
 import type { PrCommit, PrFile, PrMeta } from '../../core/types.ts';
+import { COMPARE } from '../config.ts';
 import { ApiError } from '../errors.ts';
 import type { Store } from '../store/store.ts';
 
@@ -12,12 +14,16 @@ export interface PullInfo {
   meta: PrMeta;
   body: string;
   changedFiles: number;
+  /** Issue-level comments + inline review comments (reviews are not counted by the REST pull object). */
+  commentCount: number;
 }
 
 export interface GithubClient {
   getPull(ref: PrRef): Promise<PullInfo>;
   getFiles(ref: PrRef, changedFiles: number): Promise<{ files: PrFile[]; partial: boolean }>;
   getCommits(ref: PrRef): Promise<PrCommit[]>;
+  /** Reviews + inline + issue comments, <= 3 pages each. Never cached (comment text is not persisted). `calls` = extra GitHub requests. */
+  getComments(ref: PrRef): Promise<{ bundle: CommentBundle; calls: number }>;
 }
 
 export interface GithubClientOptions {
@@ -33,6 +39,12 @@ export interface GithubClientOptions {
 const API = 'https://api.github.com';
 const MAX_CACHE_BYTES = 900_000;
 
+/**
+ * Only small metadata responses are cached (ETag, 24 h). Responses that carry diff patches (`/files`) or comment text
+ * are never cached or persisted: hard rule (no diff content, no review-comment text in storage).
+ */
+const cacheable = (path: string) => !/\/(files|comments|reviews)(\?|$)/.test(path);
+
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {});
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
@@ -45,7 +57,10 @@ export function createGithubClient(opts: GithubClientOptions): GithubClient {
 
   async function request(path: string): Promise<unknown> {
     const cacheKey = `gh:${path}`;
-    const cached = await opts.store.getCache(cacheKey).catch(() => undefined);
+    const useCache = cacheable(path);
+    const cached = useCache
+      ? await opts.store.getCache(cacheKey).catch(() => undefined)
+      : undefined;
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
@@ -69,7 +84,7 @@ export function createGithubClient(opts: GithubClientOptions): GithubClient {
     if (res.ok) {
       const body: unknown = await res.json();
       const etag = res.headers.get('etag') ?? undefined;
-      if (etag) {
+      if (etag && useCache) {
         const size = JSON.stringify(body).length;
         if (size <= MAX_CACHE_BYTES)
           await opts.store.putCache(cacheKey, { etag, body }).catch(() => {});
@@ -130,6 +145,7 @@ export function createGithubClient(opts: GithubClientOptions): GithubClient {
         },
         body: str(p.body),
         changedFiles: num(p.changed_files),
+        commentCount: num(p.comments) + num(p.review_comments),
       };
     },
 
@@ -154,6 +170,67 @@ export function createGithubClient(opts: GithubClientOptions): GithubClient {
       return {
         files: files.slice(0, maxFiles),
         partial: Math.max(changedFiles, files.length) > maxFiles,
+      };
+    },
+
+    async getComments(ref) {
+      let calls = 0;
+      const all = async (path: string): Promise<Json[]> => {
+        const out: Json[] = [];
+        for (let page = 1; page <= COMPARE.maxCommentPages; page++) {
+          const batch = await request(
+            `${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`,
+          );
+          calls++;
+          if (!Array.isArray(batch)) break;
+          out.push(...batch.map(obj));
+          if (batch.length < 100) break;
+        }
+        return out;
+      };
+      const repoBase = `/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`;
+      const [reviews, inline, issue] = await Promise.all([
+        all(`${base(ref)}/reviews`),
+        all(`${base(ref)}/comments`),
+        all(`${repoBase}/issues/${ref.number}/comments`),
+      ]);
+      const who = (x: Json) => ({
+        userLogin: str(obj(x.user).login, 'ghost'),
+        userType: str(obj(x.user).type, 'User'),
+      });
+      const lineOrNull = (v: unknown) => (typeof v === 'number' ? v : null);
+      return {
+        calls,
+        bundle: {
+          reviews: reviews.map((x) => ({
+            id: num(x.id),
+            ...who(x),
+            authorAssociation: str(x.author_association),
+            state: str(x.state),
+            body: str(x.body),
+            commitId: str(x.commit_id) || undefined,
+          })),
+          inline: inline.map((x) => ({
+            id: num(x.id),
+            ...who(x),
+            authorAssociation: str(x.author_association),
+            path: str(x.path),
+            line: lineOrNull(x.line),
+            originalLine: lineOrNull(x.original_line),
+            position: lineOrNull(x.position),
+            commitId: str(x.commit_id) || undefined,
+            inReplyToId: typeof x.in_reply_to_id === 'number' ? x.in_reply_to_id : null,
+            htmlUrl: str(x.html_url),
+            body: str(x.body),
+          })),
+          issue: issue.map((x) => ({
+            id: num(x.id),
+            ...who(x),
+            authorAssociation: str(x.author_association),
+            htmlUrl: str(x.html_url),
+            body: str(x.body),
+          })),
+        },
       };
     },
 

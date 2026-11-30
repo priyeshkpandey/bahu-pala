@@ -1,0 +1,249 @@
+{
+  "source": "vitejs/vite#24210",
+  "pull": {
+    "number": 24210,
+    "title": "docs: vite 8.4 post",
+    "body": "<!--\n- What is this PR solving? Write a clear and concise description.\n- Reference the issues it solves (e.g. `fixes #123`).\n- What other alternatives have you explored?\n- Are there any parts you think require more attention from reviewers?\n\nAlso, please make sure you do the following:\n\n- Read the Contributing Guidelines at https://github.com/vitejs/vite/blob/main/CONTRIBUTING.md.\n- Check that there isn't already a PR that solves the problem the same way. If you find a duplicate, please help us review it. If you've solved it in a different way, clarify what is different and link the other PRs in the PR description.\n- Update the corresponding documentation if needed.\n- Include relevant tests that fail without this PR but pass with it. If the tests are not included, explain why.\n\nIf you have used AI:\n\n- Read the AI Policy at https://github.com/vitejs/vite/blob/main/CONTRIBUTING.md#ai-policy.\n- Keep the PR description and discussion concise. Use your own words, do not let AI write for you.\n- Disclose and describe how you have reviewed its code, e.g. the thought process and decisions that lead to the final code.\n\nThank you for contributing to Vite!\n-->\n",
+    "user": {
+      "login": "human-1",
+      "type": "User"
+    },
+    "head": {
+      "sha": "b48b8f748b32dd4ff70d542f0c24d18443dea978",
+      "ref": "docs/vite84-post"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "comments": 0,
+    "review_comments": 6,
+    "changed_files": 2,
+    "draft": false
+  },
+  "files": [
+    {
+      "filename": "docs/blog/announcing-vite8-4.md",
+      "status": "added",
+      "additions": 119,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,119 @@\n+---\n+title: Vite 8.4 is out!\n+author:\n+  name: The Vite Team\n+date: 2026-11-26\n+sidebar: false\n+head:\n+  - - meta\n+    - property: og:type\n+      content: website\n+  - - meta\n+    - property: og:title\n+      content: Announcing Vite 8.4\n+  - - meta\n+    - property: og:image\n+      content: https://vite.dev/og-image-announcing-vite8-4.webp\n+  - - meta\n+    - property: og:url\n+      content: https://vite.dev/blog/announcing-vite8-4\n+  - - meta\n+    - property: og:description\n+      content: Vite 8.4 Release Announcement\n+\n+  - - meta\n+    - name: twitter:card\n+      content: summary_large_image\n+---\n+\n+# Vite 8.4 is out!\n+\n+_November 26, 2026_\n+\n+![Vite 8.4 Announcement Cover Image](/og-image-announcing-vite8-4.webp)\n+\n+Quick links:\n+\n+- [Docs](/)\n+- Translations: [简体中文](https://cn.vite.dev/), [日本語](https://ja.vite.dev/), [Español](https://es.vite.dev/), [한국어](https://ko.vite.dev/), [Deutsch](https://de.vite.dev/)\n+- [GitHub Changelog](https://github.com/vitejs/vite/blob/main/packages/vite/CHANGELOG.md)\n+\n+Play online with Vite 8.4 using [vite.new](https://vite.new) or scaffold a Vite app locally with your preferred framework running `pnpm create vite`. Check out the [Getting Started Guide](/guide/) for more information.\n+\n+We invite you to help us improve Vite (joining the more than [1.3K contributors to Vite Core](https://github.com/vitejs/vite/graphs/contributors)), our dependencies, or plugins and projects in the ecosystem. Learn more at our [Contributing Guide](https://github.com/vitejs/vite/blob/main/CONTRIBUTING.md). A good way to get started is by [triaging issues](https://github.com/vitejs/vite/issues), [reviewing PRs](https://github.com/vitejs/vite/pulls), sending tests PRs based on open issues, and supporting others in [Discussions](https://github.com/vitejs/vite/discussions) or Vite Land's [help forum](https://discord.com/channels/804011606160703521/1019670660856942652). If you have questions, join our [Discord community](https://chat.vite.dev) and talk to us in the [#contributing channel](https://discord.com/channels/804011606160703521/804439875226173480).\n+\n+Stay updated and connect with others building on top of Vite by following us on [Bluesky](https://bsky.app/profile/vite.dev) or [X](https://twitter.com/vite_js).\n+\n+## Features\n+\n+### Allow-list Based File Serve Check\n+\n+The [`server.fs`](/config/server-options#server-fs-strict) file serve check is a security feature to disallow files to be served in case the dev server is reachable from a threat actor. It was first introduced in Vite 2.7 and had been improved over the years. The check was a block-list based approach where you and Vite needed to list the sensitive files. This made sense initially as one of Vite's feature is to have implicit entrypoints.\n+\n+Due to the nature of the block-list approach, we have to fix the bypasses exploiting the quirks of the file system, HTTP parsing. While we had been patching the block-list approach for less breakage in the eco"
+    },
+    {
+      "filename": "docs/public/og-image-announcing-vite8-4.webp",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    }
+  ],
+  "commits": [
+    {
+      "message": "docs: vite 8.4 post",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "docs: add ogp",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "chore: update\n\nCo-authored-by: Vladimir <email@example.invalid>",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "chore: tweak",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "chore: fix typo",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "chore: done",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    }
+  ],
+  "reviews": [
+    {
+      "id": 6058940581,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "aa74964356954e1d4dbb935bd54030184806e078",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6058947384,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "aa74964356954e1d4dbb935bd54030184806e078",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6068701975,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "aa74964356954e1d4dbb935bd54030184806e078",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6068734946,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "aa74964356954e1d4dbb935bd54030184806e078",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6071955951,
+      "user": {
+        "login": "graphite-app[bot]",
+        "type": "Bot"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "b8fd210e4ea06657af918b74f35d9fcf008b16ec",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6072839144,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "35ae0bef2676493a0d6ff9eda3baa7a230c1a769",
+      "author_association": "MEMBER"
+    }
+  ],
+  "inline": [
+    {
+      "id": 4695955875,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "docs/blog/announcing-vite8-4.md",
+      "line": 111,
+      "original_line": 111,
+      "position": 111,
+      "commit_id": "b48b8f748b32dd4ff70d542f0c24d18443dea978",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/vitejs/vite/pull/24210#discussion_r4695955875",
+      "body": "Should this have an example of how to turn it in?"
+    },
+    {
+      "id": 4695961154,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "docs/blog/announcing-vite8-4.md",
+      "line": null,
+      "original_line": 55,
+      "position": 1,
+      "commit_id": "86ad94daa2377d65e83218393606c46e87ad3d4c",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/vitejs/vite/pull/24210#discussion_r4695961154",
+      "body": "```suggestion\nDue to the nature of the block-list approach, we have to fix the bypasses exploiting the quirks of the file system, HTTP parsing. While we had been patching the block-list approach for less breakage in the ecosystem, given that the number of attacks are incresing, Vite 8.4 introduces a stricter allow-list based check. `server.fs.strict: 'extended'` was added to also apply the checks to modules loaded by plugins, and Vite now registers the referenced modules in the allow list not only via `import` but also via other ways such as `url()` in CSS.\n```\n\nWas this the intention?"
+    },
+    {
+      "id": 4704015917,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "docs/blog/announcing-vite8-4.md",
+      "line": null,
+      "original_line": 55,
+      "position": 1,
+      "commit_id": "86ad94daa2377d65e83218393606c46e87ad3d4c",
+      "in_reply_to_id": 4695961154,
+      "html_url": "https://github.com/vitejs/vite/pull/24210#discussion_r4704015917",
+      "body": "Ah, yes"
+    },
+    {
+      "id": 4704041260,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "docs/blog/announcing-vite8-4.md",
+      "line": 111,
+      "original_line": 111,
+      "position": 111,
+      "commit_id": "b48b8f748b32dd4ff70d542f0c24d18443dea978",
+      "in_reply_to_id": 4695955875,
+      "html_url": "https://github.com/vitejs/vite/pull/24210#discussion_r4704041260",
+      "body": "I think it's ok for now. Let's add more docs in the next phase."
+    },
+    {
+      "id": 4706585178,
+      "user": {
+        "login": "graphite-app[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "docs/blog/announcing-vite8-4.md",
+      "line": null,
+      "original_line": 55,
+      "position": 1,
+      "commit_id": "b8fd210e4ea06657af918b74f35d9fcf008b16ec",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/vitejs/vite/pull/24210#discussion_r4706585178",
+      "body": "Typo in the published blog text: `incresing` should be `increasing`.\n\n```md\n... given that the number of attacks are increasing, Vite 8.4 introduces ...\n```\n```suggestion\n\nDue to the nature of the block-list approach, we have to fix the bypasses exploiting the quirks of the file system, HTTP parsing. While we had been patching the block-list approach for less breakage in the ecosystem, given that the number of attacks are increasing, Vite 8.4 introduces a stricter allow-list based check. `server.fs.strict: 'extended'` was added to also apply the checks to modules loaded by plugins, and Vite now registers the referenced modules in the allow list not only via `import` but also via other ways such as `url()` in CSS.\n\n```\n  \n\n*Spotted by [Graphite](https://app.graphite.com/diamond/?org=vitejs&ref=ai-review-comment)*<i class='graphite__hidden'><br /><br /><a href=\"https://app.graphite.com/github/pr/vitejs/vite/24210?chatWithGeneratedComment=87d6d51d-4856-4a78-b0b1-b70ecab4b04b\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.graphite.dev/github-diamond-fix-in-graphite-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://static.graphite.dev/github-diamond-fix-in-graphite-light.svg\"><img alt=\"Fix in Graphite\" src=\"https://static.graphite.dev/github-diamond-fix-in-graphite-dark.svg\"></picture></a></i><i class='graphite__hidden'><br /><br />Is this helpful? React 👍 or 👎 to let us know.</i>"
+    },
+    {
+      "id": 4707310709,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "docs/blog/announcing-vite8-4.md",
+      "line": null,
+      "original_line": 33,
+      "position": 1,
+      "commit_id": "35ae0bef2676493a0d6ff9eda3baa7a230c1a769",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/vitejs/vite/pull/24210#discussion_r4707310709",
+      "body": "```suggestion\n```"
+    }
+  ],
+  "issue": []
+}

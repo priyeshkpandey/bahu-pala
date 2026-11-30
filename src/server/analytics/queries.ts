@@ -21,6 +21,12 @@ const E = (extra = '') => `WITH e AS (
 const J = (path: string) => `JSON_VALUE(props, '$.${path}')`;
 const F = (path: string) => `SAFE_CAST(JSON_VALUE(props, '$.${path}') AS FLOAT64)`;
 
+const R = (extra = '') => `WITH r AS (
+  SELECT * FROM \${REVIEW_LATEST} WHERE DATE(snapshot_ts) BETWEEN @from AND @to ${extra}
+)`;
+const CMP = { from: 'DATE', to: 'DATE', synth: 'BOOL', cls: 'STRING', quadrant: 'STRING' } as const;
+const HA = `reviewer_class IN ('human', 'ai')`;
+
 const q = (sql: string, params: QueryDef['params'] = RANGE): QueryDef => ({ sql, params });
 
 export const QUERIES: Record<string, QueryDef> = {
@@ -216,6 +222,86 @@ SELECT id, ts, name, visitor_id, session_id, workflow_id, seq, path, referrer_ho
     { ...RANGE, name: 'STRING' },
   ),
 
+  'compare.summary': q(
+    `${R()}
+SELECT reviewer_class AS cls, COUNT(DISTINCT IF(reviewer_present, report_id, NULL)) AS prs_reviewed,
+  COUNTIF(side = 'ours' AND quadrant = 'both') AS both_pairs, COUNTIF(side = 'ours' AND quadrant = 'ours_only') AS ours_only,
+  COUNTIF(side = 'ours' AND quadrant = 'weak_match') AS weak_ours, COUNTIF(side = 'reviewer' AND quadrant = 'reviewer_only_in_scope') AS reviewer_in_scope,
+  COUNTIF(side = 'reviewer' AND quadrant = 'reviewer_only_out_scope') AS reviewer_out_scope, COUNTIF(side = 'reviewer' AND quadrant = 'outdated') AS outdated,
+  COUNTIF(side = 'reviewer' AND quadrant = 'weak_match') AS weak_reviewer
+FROM r WHERE ${HA} GROUP BY 1`,
+    CMP,
+  ),
+
+  'compare.by_check': q(
+    `${R()}
+SELECT check_id, reviewer_class AS cls, COUNTIF(quadrant IS NOT NULL) AS evaluated, COUNTIF(quadrant = 'both') AS both_pairs,
+  COUNTIF(quadrant = 'ours_only') AS ours_only, COUNTIF(quadrant = 'weak_match') AS weak
+FROM r WHERE side = 'ours' AND ${HA} GROUP BY 1, 2 ORDER BY evaluated DESC`,
+    CMP,
+  ),
+
+  'compare.by_category': q(
+    `${R()}
+SELECT category, reviewer_class AS cls, ANY_VALUE(covered) AS covered, COUNT(*) AS n, COUNTIF(quadrant = 'both') AS matched,
+  COUNTIF(quadrant = 'outdated') AS outdated, COUNTIF(quadrant LIKE 'reviewer_only%') AS reviewer_only
+FROM r WHERE side = 'reviewer' AND ${HA} GROUP BY 1, 2 ORDER BY reviewer_only DESC, n DESC LIMIT 60`,
+    CMP,
+  ),
+
+  'compare.by_reviewer': q(
+    `${R()}
+SELECT reviewer_name AS product, COUNT(DISTINCT report_id) AS prs, COUNT(*) AS comments, COUNTIF(quadrant = 'both') AS matched,
+  COUNTIF(quadrant LIKE 'reviewer_only%') AS reviewer_only, COUNTIF(quadrant = 'outdated') AS outdated
+FROM r WHERE side = 'reviewer' AND reviewer_class = 'ai' AND reviewer_name IS NOT NULL GROUP BY 1 ORDER BY comments DESC`,
+    CMP,
+  ),
+
+  'compare.slices': q(
+    `${R()}, b AS (
+  SELECT report_id, reviewer_class AS cls, side, quadrant, DATE(snapshot_ts) AS day, pr_size_band, ecosystem, pr_ai_authored, owner
+  FROM r WHERE ${HA} AND quadrant IS NOT NULL
+)
+SELECT dim, value, cls, COUNT(DISTINCT report_id) AS prs, COUNTIF(side = 'ours' AND quadrant = 'both') AS both_pairs,
+  COUNTIF(side = 'ours' AND quadrant = 'ours_only') AS ours_only, COUNTIF(side = 'reviewer' AND quadrant LIKE 'reviewer_only%') AS reviewer_only
+FROM (
+  SELECT 'day' AS dim, CAST(day AS STRING) AS value, * EXCEPT (day, pr_size_band, ecosystem, pr_ai_authored, owner) FROM b
+  UNION ALL SELECT 'size', pr_size_band, * EXCEPT (day, pr_size_band, ecosystem, pr_ai_authored, owner) FROM b
+  UNION ALL SELECT 'language', ecosystem, * EXCEPT (day, pr_size_band, ecosystem, pr_ai_authored, owner) FROM b
+  UNION ALL SELECT 'ai_authored', CAST(pr_ai_authored AS STRING), * EXCEPT (day, pr_size_band, ecosystem, pr_ai_authored, owner) FROM b
+  UNION ALL SELECT 'owner', owner, * EXCEPT (day, pr_size_band, ecosystem, pr_ai_authored, owner) FROM b
+) GROUP BY 1, 2, 3 ORDER BY dim, value, cls`,
+    CMP,
+  ),
+
+  'compare.coverage': q(
+    `${R()}, a AS (
+  SELECT DISTINCT report_id FROM \${EVENTS}
+  WHERE DATE(ts) BETWEEN @from AND @to AND name = 'api_analyze' AND (@synth OR NOT IFNULL(synthetic, FALSE)) AND report_id IS NOT NULL
+), c AS (
+  SELECT report_id, LOGICAL_OR(reviewer_class = 'human' AND reviewer_present) AS h, LOGICAL_OR(reviewer_class = 'ai' AND reviewer_present) AS ai FROM r GROUP BY 1
+)
+SELECT (SELECT COUNT(*) FROM a) AS analyzed, COUNTIF(h) AS human_reviewed, COUNTIF(ai) AS ai_reviewed,
+  (SELECT COUNT(*) FROM r WHERE side = 'reviewer' AND ${HA}) AS reviewer_items,
+  (SELECT COUNTIF(outdated) FROM r WHERE side = 'reviewer' AND ${HA}) AS outdated_items FROM c`,
+    CMP,
+  ),
+
+  'compare.unknown_bots': q(
+    `${R()}
+SELECT reviewer_name AS bot, COUNT(DISTINCT report_id) AS prs FROM r WHERE reviewer_class = 'unknown' GROUP BY 1 ORDER BY 2 DESC LIMIT 50`,
+    CMP,
+  ),
+
+  'compare.items': q(
+    `${R()}
+SELECT item_id, owner, repo, pr_number, side, reviewer_class AS cls, reviewer_name, check_id, category, severity, path, line, quadrant, match_confidence, comment_url,
+  CAST(snapshot_ts AS STRING) AS snapshot_ts
+FROM r WHERE ${HA} AND quadrant IS NOT NULL AND (@cls = '' OR reviewer_class = @cls) AND (@quadrant = '' OR quadrant = @quadrant)
+ORDER BY snapshot_ts DESC LIMIT 200`,
+    CMP,
+  ),
+
   rollup: q(
     `MERGE \${ROLLUPS} T USING (
   SELECT DATE(ts) AS day, CONCAT('events:', name) AS metric, '' AS dim, CAST(COUNT(*) AS FLOAT64) AS value FROM \${EVENTS_DEDUP}
@@ -247,5 +333,15 @@ export const VIEWS: Record<string, string[]> = {
   demand: ['demand.signals'],
   cost: ['cost.daily', 'cost.names'],
   social: ['social.exp'],
+  compare: [
+    'compare.summary',
+    'compare.by_check',
+    'compare.by_category',
+    'compare.by_reviewer',
+    'compare.slices',
+    'compare.coverage',
+    'compare.unknown_bots',
+    'compare.items',
+  ],
   scans: ['scans.funnel', 'scans.repos', 'scans.quota', 'scans.filters'],
 };

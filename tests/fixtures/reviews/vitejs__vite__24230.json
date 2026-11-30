@@ -1,0 +1,184 @@
+{
+  "source": "vitejs/vite#24230",
+  "pull": {
+    "number": 24230,
+    "title": "feat(css): declare style module sizes to Rolldown",
+    "body": "Rolldown's size checks, such as `experimentalInlineCommonChunks.maxSize`, count a CSS module as only its small JS stub.\n\nThis PR declares the real size, the JS plus the extracted CSS, through Rolldown's `declaredModuleSize` (rolldown/rolldown#11844, in Rolldown 1.3.4).\n\nWith two entries that share 333 bytes of CSS and `maxSize: 256`:\n\n- Before: the shared chunk is inlined into both entries, so both stylesheets contain the shared CSS.\n- After: the shared chunk stays separate, and its CSS is emitted once.\n\nThe size is declared only when `cssCodeSplit` is on and the CSS is not `?inline`.\n\nExpected behavior:\n\n- The size is measured before minification.\n- With `cssScopeTo`, the declared size is the whole CSS, even if part of it is trimmed.\n- If a size condition moves CSS into a group's stylesheet, the order of CSS rules can change.\n- With IIFE or UMD output, a size group that now matches can need a second chunk, and the build fails with `INVALID_OPTION`. I'm not handling that here.\n- If an `enforce: 'post'` plugin makes a CSS module's JS larger without returning a new `declaredModuleSize`, Rolldown still uses the size Vite declared. `experimentalInlineCommonChunks.maxSize` can then copy that JS into each entry that imports it.\n- In ESM server builds, if `minSize` now puts CSS in the same chunk as JS with side effects, an entry that imports only the CSS can also run that JS.\n",
+    "user": {
+      "login": "human-1",
+      "type": "User"
+    },
+    "head": {
+      "sha": "133cdc539067ff57da30e29cdbef2eefcfd4bdb0",
+      "ref": "feat/css-declared-module-size"
+    },
+    "base": {
+      "ref": "main"
+    },
+    "comments": 1,
+    "review_comments": 3,
+    "changed_files": 2,
+    "draft": false
+  },
+  "files": [
+    {
+      "filename": "packages/vite/src/node/__tests__/build.spec.ts",
+      "status": "modified",
+      "additions": 67,
+      "deletions": 0,
+      "patch": "@@ -569,6 +569,73 @@ describe('build', () => {\n     }\n   })\n \n+  describe('shared CSS and inline common chunks', () => {\n+    async function buildProject(emitAssets: boolean) {\n+      const root = await fsp.realpath(\n+        await fsp.mkdtemp(join(tmpdir(), 'vite-css-chunk-size-')),\n+      )\n+      onTestFinished(() => fsp.rm(root, { recursive: true, force: true }))\n+\n+      const files = {\n+        'a.js': \"import './shared.css'; import './a.css'; console.log('a')\",\n+        'b.js': \"import './shared.css'; import './b.css'; console.log('b')\",\n+        'a.css': '.local-a { color: red; }\\n',\n+        'b.css': '.local-b { color: blue; }\\n',\n+        // 133 UTF-16 code units and 333 UTF-8 bytes straddle the limit.\n+        'shared.css': `.shared::before { content: \"${'界'.repeat(100)}\"; }\\n`,\n+      }\n+      await Promise.all(\n+        Object.entries(files).map(([name, source]) =>\n+          fsp.writeFile(join(root, name), source),\n+        ),\n+      )\n+\n+      return (await build({\n+        root,\n+        configFile: false,\n+        logLevel: 'silent',\n+        build: {\n+          cssCodeSplit: true,\n+          emitAssets,\n+          minify: false,\n+          write: false,\n+          rolldownOptions: {\n+            input: { a: join(root, 'a.js'), b: join(root, 'b.js') },\n+            output: {\n+              codeSplitting: {\n+                experimentalInlineCommonChunks: { maxSize: 256 },\n+              },\n+            },\n+          },\n+        },\n+      })) as RolldownOutput\n+    }\n+\n+    test('keeps a large shared stylesheet in a single asset', async () => {\n+      const { output } = await buildProject(true)\n+      const sharedAssets = output.filter(\n+        (item): item is OutputAsset =>\n+          item.type === 'asset' &&\n+          item.fileName.endsWith('.css') &&\n+          String(item.source).includes('.shared::before'),\n+      )\n+      expect(sharedAssets).toHaveLength(1)\n+      expect(sharedAssets[0].source).not.toContain('.local-')\n+    })\n+\n+    test('keeps the shared stylesheet module out of entry chunks when emitAssets is false', async () => {\n+      const { output } = await buildProject(false)\n+      expect(\n+        output.filter(\n+          (item) =>\n+            item.type === 'chunk' &&\n+            item.isEntry &&\n+            item.moduleIds.some((id) => basename(id) === 'shared.css'),\n+        ),\n+      ).toHaveLength(0)\n+    })\n+  })\n+\n   test('file hash should change when pure css chunk changes', async () => {\n     const buildProject = async (cssColor: string) => {\n       return (await build({"
+    },
+    {
+      "filename": "packages/vite/src/node/plugins/css.ts",
+      "status": "modified",
+      "additions": 7,
+      "deletions": 0,
+      "patch": "@@ -711,13 +711,20 @@ export function cssPostPlugin(config: ResolvedConfig): Plugin {\n           code = ''\n         }\n \n+        const { cssCodeSplit } = this.environment.config.build\n         return {\n           code,\n           map: { mappings: '' },\n           // avoid the css module from being tree-shaken so that we can retrieve\n           // it in renderChunk()\n           moduleSideEffects: modulesCode || inlined ? false : 'no-treeshake',\n           moduleType: 'js',\n+          ...(cssCodeSplit &&\n+            !inlined &&\n+            !transformOnlyRE.test(id) && {\n+              declaredModuleSize:\n+                Buffer.byteLength(code) + Buffer.byteLength(css),\n+            }),\n         }\n       },\n     },"
+    }
+  ],
+  "commits": [
+    {
+      "message": "fix(deps): update rolldown to 1.3.4",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "feat(css): declare the size of style modules to Rolldown",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "Merge branch 'main' into feat/css-declared-module-size",
+      "author": {
+        "login": "human-2",
+        "type": "User"
+      }
+    },
+    {
+      "message": "chore: remove duplicate lockfile entries",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    },
+    {
+      "message": "fix(css): declare sizes when emitAssets is off",
+      "author": {
+        "login": "human-1",
+        "type": "User"
+      }
+    }
+  ],
+  "reviews": [
+    {
+      "id": 6083476158,
+      "user": {
+        "login": "copilot-pull-request-reviewer[bot]",
+        "type": "Bot"
+      },
+      "state": "COMMENTED",
+      "body": "Copilot was unable to review this pull request because the user who requested the review has insufficient remaining quota. Try requesting a review at a lower effort level.\n\nAn organization owner can choose the repository organization as the billing source for reviews requested by members with a paid Copilot license. [Learn about Copilot code review billing](https://docs.github.com/en/copilot/concepts/agents/code-review#code-review-usage).",
+      "commit_id": "74a91bdcdc9322fac019af2be3f8df607797411e",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6083476481,
+      "user": {
+        "login": "graphite-app[bot]",
+        "type": "Bot"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "74a91bdcdc9322fac019af2be3f8df607797411e",
+      "author_association": "CONTRIBUTOR"
+    },
+    {
+      "id": 6106920623,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "COMMENTED",
+      "body": "",
+      "commit_id": "071898437b95c330de9636d63c75e38cd7eee15a",
+      "author_association": "MEMBER"
+    },
+    {
+      "id": 6107506869,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "state": "APPROVED",
+      "body": "",
+      "commit_id": "133cdc539067ff57da30e29cdbef2eefcfd4bdb0",
+      "author_association": "MEMBER"
+    }
+  ],
+  "inline": [
+    {
+      "id": 4734857584,
+      "user": {
+        "login": "graphite-app[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "pnpm-lock.yaml",
+      "line": null,
+      "original_line": 3528,
+      "position": 1,
+      "commit_id": "0e537dc261fe9de149be0c5bae4dd4975b5e0557",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/vitejs/vite/pull/24230#discussion_r4734857584",
+      "body": "The `packages:` section now contains the key `'@oxc-project/types@0.160.0'` twice, and the original entry is still two lines above.\n\nDuplicate mapping keys make the YAML invalid. `pnpm install --frozen-lockfile` in CI will fail or the lockfile will be treated as corrupt.\n\nRemove the added duplicate block:\n```yaml\n  '@oxc-project/types@0.160.0':\n    resolution: {integrity: sha512-...}\n```\n\n*Spotted by [Graphite](https://app.graphite.com/diamond/?org=vitejs&ref=ai-review-comment)*<i class='graphite__hidden'><br /><br /><a href=\"https://app.graphite.com/github/pr/vitejs/vite/24230?chatWithGeneratedComment=c0c61edb-b24d-498c-b20d-0812c2ab58c8\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.graphite.dev/github-diamond-fix-in-graphite-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://static.graphite.dev/github-diamond-fix-in-graphite-light.svg\"><img alt=\"Fix in Graphite\" src=\"https://static.graphite.dev/github-diamond-fix-in-graphite-dark.svg\"></picture></a></i><i class='graphite__hidden'><br /><br />Is this helpful? React 👍 or 👎 to let us know.</i>"
+    },
+    {
+      "id": 4734857686,
+      "user": {
+        "login": "graphite-app[bot]",
+        "type": "Bot"
+      },
+      "author_association": "CONTRIBUTOR",
+      "path": "pnpm-lock.yaml",
+      "line": null,
+      "original_line": 9461,
+      "position": 1,
+      "commit_id": "0e537dc261fe9de149be0c5bae4dd4975b5e0557",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/vitejs/vite/pull/24230#discussion_r4734857686",
+      "body": "The `snapshots:` section now has a duplicate `'@oxc-project/types@0.160.0': {}` key right after the original. Duplicate keys are invalid YAML and will break lockfile parsing and frozen installs.\n\nRemove the added duplicate entry and regenerate the lockfile with `pnpm install`.\n\n*Spotted by [Graphite](https://app.graphite.com/diamond/?org=vitejs&ref=ai-review-comment)*<i class='graphite__hidden'><br /><br /><a href=\"https://app.graphite.com/github/pr/vitejs/vite/24230?chatWithGeneratedComment=593a8e6e-cee3-4576-a475-3b53f9f215d0\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.graphite.dev/github-diamond-fix-in-graphite-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://static.graphite.dev/github-diamond-fix-in-graphite-light.svg\"><img alt=\"Fix in Graphite\" src=\"https://static.graphite.dev/github-diamond-fix-in-graphite-dark.svg\"></picture></a></i><i class='graphite__hidden'><br /><br />Is this helpful? React 👍 or 👎 to let us know.</i>"
+    },
+    {
+      "id": 4735004714,
+      "user": {
+        "login": "human-2",
+        "type": "User"
+      },
+      "author_association": "MEMBER",
+      "path": "packages/vite/src/node/plugins/css.ts",
+      "line": null,
+      "original_line": 723,
+      "position": 1,
+      "commit_id": "071898437b95c330de9636d63c75e38cd7eee15a",
+      "in_reply_to_id": null,
+      "html_url": "https://github.com/vitejs/vite/pull/24230#discussion_r4735004714",
+      "body": "```suggestion\n```\nThe output chunking behavior should not change depending on whether `emitAssets` is enabled or not."
+    }
+  ],
+  "issue": [
+    {
+      "id": 7195369257,
+      "user": {
+        "login": "human-1",
+        "type": "User"
+      },
+      "author_association": "CONTRIBUTOR",
+      "html_url": "https://github.com/vitejs/vite/pull/24230#issuecomment-7195369257",
+      "body": "CI is red because Vite doesn't build with Rolldown 1.3.4 yet.\n\nRolldown removed `skipCommonRuntimeInjection` and `optimizeModulePreloadRelativePaths`, and changed a `SourceMap` type.\n\nThe bump commit is only here to get `declaredModuleSize`.\n"
+    }
+  ]
+}

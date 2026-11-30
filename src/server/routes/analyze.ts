@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
 import { analyzePr } from '../../core/analyze.ts';
+import type { ComparisonSummary } from '../../core/compare/types.ts';
 import { extractDependencies } from '../../core/extract-deps.ts';
 import { parseGithubUrl } from '../../core/parse-url.ts';
 import type { PrInput, Report } from '../../core/types.ts';
@@ -8,6 +9,10 @@ import { ENGINE_VERSION } from '../config.ts';
 import type { Deps } from '../deps.ts';
 import { ApiError } from '../errors.ts';
 import type { Collector } from '../metrics/collector.ts';
+import { primaryLanguage } from '../metrics/collector.ts';
+
+const sizeBand = (loc: number) =>
+  loc <= 50 ? '0-50' : loc <= 200 ? '51-200' : loc <= 1000 ? '201-1000' : '1000+';
 
 const BodySchema = z.object({ url: z.string().max(300) });
 
@@ -23,6 +28,19 @@ export interface StoredReport {
   score: number;
   band: string;
   report: Report;
+  /** Derived-only reviewer comparison snapshot (admin analytics); see routes/compare.ts. */
+  comparison?: ComparisonSummary;
+  /** Coarse, non-identifying slicing dimensions for admin analytics. */
+  language?: string;
+  size_band?: string;
+  ai_authored?: boolean;
+}
+
+/** Side channel from analyzeUrl to the route: what the after-response comparison job needs. */
+export interface AnalyzeTrace {
+  meta?: import('../../core/types.ts').PrMeta;
+  commentCount?: number;
+  stored?: StoredReport;
 }
 
 export interface AnalyzeResponse {
@@ -57,6 +75,7 @@ export async function analyzeUrl(
   deps: Deps,
   rawUrl: unknown,
   obs?: Collector,
+  trace?: AnalyzeTrace,
 ): Promise<AnalyzeResponse> {
   const timed = async <T>(stage: string, fn: () => Promise<T> | T): Promise<T> => {
     const t0 = performance.now();
@@ -91,6 +110,10 @@ export async function analyzeUrl(
     throw e;
   }
 
+  if (trace) {
+    trace.meta = pull.meta;
+    trace.commentCount = pull.commentCount;
+  }
   const key =
     `${ref.owner}__${ref.repo}__${ref.number}__${pull.meta.headSha}__${ENGINE_VERSION}`.toLowerCase();
   const existingId = await deps.store.getReportId(key).catch(() => undefined);
@@ -98,7 +121,10 @@ export async function analyzeUrl(
     const stored = (await deps.store.getReport(existingId).catch(() => undefined)) as
       | StoredReport
       | undefined;
-    if (stored) return toResponse(stored, true);
+    if (stored) {
+      if (trace) trace.stored = stored;
+      return toResponse(stored, true);
+    }
   }
 
   const [{ files, partial }, commits] = await timed('github_files_ms', () =>
@@ -122,7 +148,11 @@ export async function analyzeUrl(
     score: report.score,
     band: report.band,
     report,
+    language: primaryLanguage(report.fileRanking.map((f) => f.path)),
+    size_band: sizeBand(report.stats.effectiveLoc),
+    ai_authored: report.aiSignals.length > 0,
   };
+  if (trace) trace.stored = stored;
   await timed('persist_ms', async () => {
     await deps.store.putReport(stored.id, stored);
     await Promise.all([

@@ -1,4 +1,4 @@
-import type { AuditEntry, Flags, ScanDoc, Store } from './store.ts';
+import type { AuditEntry, CompareLabel, Flags, ScanDoc, Store } from './store.ts';
 
 export class MemoryStore implements Store {
   private reports = new Map<string, unknown>();
@@ -18,6 +18,30 @@ export class MemoryStore implements Store {
   }
   async putReport(id: string, report: unknown) {
     this.reports.set(id, report);
+  }
+  async mergeReport(id: string, patch: Record<string, unknown>) {
+    const cur = this.reports.get(id);
+    if (cur && typeof cur === 'object') this.reports.set(id, { ...(cur as object), ...patch });
+  }
+  private botOverrides: Record<
+    string,
+    { class: 'ai_reviewer' | 'other_bot' | 'human'; product?: string }
+  > = {};
+  async getBotOverrides() {
+    return { ...this.botOverrides };
+  }
+  async setBotOverride(
+    login: string,
+    value: { class: 'ai_reviewer' | 'other_bot' | 'human'; product?: string },
+  ) {
+    this.botOverrides[login.toLowerCase()] = value;
+  }
+  readonly labels = new Map<string, CompareLabel>();
+  async putLabel(label: CompareLabel) {
+    this.labels.set(`${label.item_id}__${label.label_type}`, label);
+  }
+  async listLabels(limit = 5000) {
+    return [...this.labels.values()].slice(0, limit);
   }
   async getReportId(key: string) {
     return this.reportKeys.get(key);

@@ -55,3 +55,25 @@ Pasting a repository URL scans its open pull requests (most recently updated fir
 - Dependency bots (Dependabot, Renovate) are labelled and hidden by default; they are never counted as AI-assisted. Drafts are hidden by default.
 - The top 10 rows by priority (excluding dependency bots and drafts) are automatically deep-analyzed with the standard engine; any other row can be analyzed on click.
 - A repository scan is reused for 10 minutes. Shared snapshots (`/s/<id>`) are unlisted, read-only, not indexed, and expire after 7 days. Triage rows never feed public statistics.
+
+## Comparison methodology (admin-only analytics)
+
+For analyzed PRs that already have review comments, we compare **our findings** with what **human reviewers** and **AI reviewers** (CodeRabbit, GitHub Copilot, Gemini Code Assist, Graphite, Greptile, Claude and others in `src/core/compare/bots.ts`) raised. This is the product's own quality benchmark. It is not shown to the public and is heuristic: read every number together with the calibration precision in the dashboard.
+
+**Which PRs and which calls.** Only when the PR reports at least one comment (`comments + review_comments`) do we make extra GitHub calls (reviews, inline comments, issue comments, up to 3 pages each). PRs with no comments cost nothing. The comparison runs after the analysis response is sent and is recomputed only when the comment count changes. Each recompute is a new timestamped snapshot; dashboards read the latest per report. Limitation: GitHub's pull object does not report review counts, so a PR that was only approved, with zero comments, is not observed.
+
+**Commenters.** Each commenter is `human`, `ai_reviewer` (known list), `other_bot` (CI, coverage, deploy and release bots: ignored) or `unknown_bot` (listed in the admin for classification, excluded until classified). The PR author never counts as a reviewer. Thread replies are conversation, not new findings. A submitted review (including an approval with no comments) marks that class as having reviewed the PR; pending reviews do not.
+
+**What counts as a finding.** Inline root comments by reviewers and PR-level human comments that read as a concern (not thanks, bare questions, bot commands or very short text). AI walkthroughs, summaries, status tables and "unable to review" notices are excluded. Per-product adapters (built from real captured comments, in `tests/fixtures/reviews/`) strip badges and boilerplate and read each product's severity marker. Human nits are low severity.
+
+**Categories.** A weighted keyword table (`src/core/compare/taxonomy.ts`) assigns each comment one category. Categories our checks cover ("in scope"): tests, secrets, other security, dependencies, CI/supply chain, scope/size, sensitive areas, dangerous patterns. Others (logic, error handling, performance, concurrency, API design, architecture, naming/style, docs, typing, other) are gaps ("out of scope"). Mapping from our checks: C1/C11 scope, C2/C3 tests, C4/C9 dependencies, C5 secrets, C6 sensitive area or security, C7 CI, C8 dangerous patterns or security.
+
+**Which of our findings take part.** Severity at least **medium**, excluding the informational C10 and C12.
+
+**Matching** (location facts are decided in code). _Strong_: same file, comment within **5 lines** of our finding, compatible category. _Medium_: same file and compatible category. _Weak_: a PR-level finding and a same-category comment anywhere on the PR. Headline numbers use strong and medium only; weak is reported separately.
+
+**Buckets, per reviewer class.** _Both_ (a matched pair, counted once from our side). _Ours only_ (our finding, no matching comment) counts **only on PRs where that class actually reviewed**. _Reviewer only, in scope_ and _out of scope_ (a substantive reviewer comment without a match, by category). _Outdated_ (the comment anchor is outdated, so the code changed after it was raised) is excluded from reviewer-only. _Weak match_ is separate.
+
+**Privacy.** Comment text is read in memory only. What is stored: reviewer class, AI product name, author association (member, contributor, none), category, severity, file path, line, match confidence, a public comment URL for auditing, body length and a short hash. Human reviewer logins and comment text are never stored. Responses carrying comment text or diffs are never cached.
+
+**Honesty gates.** Ratios are hidden below **20 reviewed PRs** (counts always show). Calibration: admins label sampled matches, categories and findings; precision is shown with its sample size (from n = 20). "Missed" is shorthand: an unmatched finding may be our false positive, and a reviewer-only comment may be irrelevant. Config values (line window, minimum severity, gate) live in `COMPARE` in `src/server/config.ts`.

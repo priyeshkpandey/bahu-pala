@@ -12,7 +12,9 @@ import { ApiError } from './errors.ts';
 import { analyzeSuccessProps, Collector } from './metrics/collector.ts';
 import { ipHash, TokenBucketLimiter } from './ratelimit.ts';
 import { createAdminRoutes, runRollup } from './routes/admin.ts';
+import type { AnalyzeTrace } from './routes/analyze.ts';
 import { analyzeUrl, loadReport } from './routes/analyze.ts';
+import { maybeCompare } from './routes/compare.ts';
 import type { ScanInfo } from './routes/repo.ts';
 import { getSnapshot, nextPage, scanSuccessProps, startScan } from './routes/repo.ts';
 import { after } from './util.ts';
@@ -119,7 +121,8 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
     const col = new Collector();
     try {
       const body: unknown = await c.req.json().catch(() => ({}));
-      const result = await analyzeUrl(deps, body, col);
+      const trace: AnalyzeTrace = {};
+      const result = await analyzeUrl(deps, body, col, trace);
       const response = c.json(result);
       // Metrics are emitted after the response is built (never on the user's critical path).
       after(() => {
@@ -141,6 +144,11 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
           },
           { report_id: result.id, synthetic },
         );
+        // Reviewer comparison runs off the user path; failures are swallowed.
+        if (trace.stored && trace.meta)
+          void maybeCompare(deps, trace.stored, trace.meta, trace.commentCount ?? 0).catch(
+            () => {},
+          );
         m.emit('analyze_success', analyzeSuccessProps(result.report, result.cached), {
           report_id: result.id,
           synthetic,

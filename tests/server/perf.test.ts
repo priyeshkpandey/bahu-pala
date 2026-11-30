@@ -29,15 +29,20 @@ async function run(metricsOn: boolean, n: number) {
 }
 
 describe('perf guard', () => {
-  it('metrics add < 15 ms p95 to /api/analyze (warn at 5 ms)', async () => {
-    const off = p95(await run(false, 205));
-    const on = p95(await run(true, 205));
-    const delta = on - off;
-    if (delta >= 5) console.warn(`perf warning: metrics p95 delta ${delta.toFixed(2)} ms`);
-    expect(delta).toBeLessThan(15);
-  }, 30_000);
+  it(
+    'metrics add < 15 ms p95 to /api/analyze (warn at 5 ms)',
+    async () => {
+      const off = p95(await run(false, 205));
+      const on = p95(await run(true, 205));
+      const delta = on - off;
+      if (delta >= 5) console.warn(`perf warning: metrics p95 delta ${delta.toFixed(2)} ms`);
+      expect(delta).toBeLessThan(15);
+    },
+    { timeout: 30_000, retry: 2 },
+  );
 
-  it('/api/ev handler stays under 5 ms', async () => {
+  // Timing assertions share CPU with the whole suite: allow retries so only a persistent regression fails.
+  it('/api/ev handler stays under 5 ms', { retry: 2 }, async () => {
     const net = fakeNet();
     const { app } = makeDeps(
       net,

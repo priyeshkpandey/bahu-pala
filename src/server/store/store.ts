@@ -18,6 +18,14 @@ export interface ScanDoc {
   rows: import('../../core/types.ts').TriageRow[];
 }
 
+export interface CompareLabel {
+  item_id: string;
+  label_type: 'match' | 'category' | 'finding_truth';
+  value: 'correct' | 'wrong' | 'true_positive' | 'false_positive';
+  admin_id: number;
+  ts: string;
+}
+
 export interface AuditEntry {
   ts: string;
   login: string;
@@ -29,6 +37,19 @@ export interface AuditEntry {
 export interface Store {
   getReport(id: string): Promise<unknown | undefined>;
   putReport(id: string, report: unknown): Promise<void>;
+  /** Shallow-merges derived fields (e.g. `comparison`) into a stored report. */
+  mergeReport(id: string, patch: Record<string, unknown>): Promise<void>;
+  /** Admin classifications of unknown bots (`botRegistry/overrides`): login(lowercase) -> class. */
+  getBotOverrides(): Promise<
+    Record<string, { class: 'ai_reviewer' | 'other_bot' | 'human'; product?: string }>
+  >;
+  setBotOverride(
+    login: string,
+    value: { class: 'ai_reviewer' | 'other_bot' | 'human'; product?: string },
+  ): Promise<void>;
+  /** Admin calibration labels (`compareLabels`). */
+  putLabel(label: CompareLabel): Promise<void>;
+  listLabels(limit?: number): Promise<CompareLabel[]>;
   /** Maps a report cache key (owner__repo__pr__sha__engine) to a report id. */
   getReportId(key: string): Promise<string | undefined>;
   putReportKey(key: string, id: string): Promise<void>;
