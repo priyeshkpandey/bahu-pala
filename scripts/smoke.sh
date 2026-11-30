@@ -8,7 +8,7 @@ H=(-H "x-smoke-secret: ${SECRET}")
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok() { echo "ok   $*"; }
 
-code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/healthz"); [ "$code" = 200 ] || fail "healthz $code"; ok "healthz"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/health"); [ "$code" = 200 ] || fail "health $code"; ok "health"
 
 body=$(curl -s -w '\n%{http_code}' "${H[@]}" -H 'content-type: application/json' -X POST "$URL/api/analyze" \
   -d '{"url":"https://github.com/honojs/hono/pull/5680"}')

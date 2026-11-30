@@ -92,6 +92,8 @@ export function createApp(deps: Deps): Hono {
     );
   });
 
+  // NOTE: Cloud Run's front end reserves /healthz (returns its own 404), so use /health there; /healthz works locally.
+  app.get('/health', (c) => c.json({ ok: true }));
   app.get('/healthz', (c) => c.json({ ok: true }));
 
   app.post('/api/analyze', async (c) => {

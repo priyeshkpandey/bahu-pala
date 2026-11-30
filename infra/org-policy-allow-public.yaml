@@ -1,0 +1,8 @@
+# Project-level override of the org's Domain Restricted Sharing so Cloud Run can serve the public (allUsers invoker).
+# Scope: ONLY project bahu-pala. Apply (needs roles/orgpolicy.policyAdmin):
+#   gcloud resource-manager org-policies set-policy infra/org-policy-allow-public.yaml --project=bahu-pala
+# Revert:
+#   gcloud resource-manager org-policies delete iam.allowedPolicyMemberDomains --project=bahu-pala
+constraint: constraints/iam.allowedPolicyMemberDomains
+listPolicy:
+  allValues: ALLOW

@@ -5,8 +5,8 @@ import { createDeps } from '../../src/server/deps.ts';
 describe('app', () => {
   const app = createApp(createDeps());
 
-  it('serves /healthz', async () => {
-    const res = await app.request('/healthz');
+  it('serves /health', async () => {
+    const res = await app.request('/health');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
@@ -23,7 +23,7 @@ describe('hardening', () => {
   const app = createApp(createDeps());
 
   it('sets CSP, HSTS and friends on every response', async () => {
-    const res = await app.request('/healthz');
+    const res = await app.request('/health');
     expect(res.headers.get('content-security-policy')).toContain("script-src 'self'");
     expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
     expect(res.headers.get('strict-transport-security')).toContain('max-age=');
