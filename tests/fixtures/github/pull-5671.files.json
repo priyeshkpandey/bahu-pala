@@ -1,0 +1,14 @@
+[
+  {
+    "sha": "025206002c1bdacba0e1c3291ef2523a4229ecb0",
+    "filename": ".github/workflows/ci.yml",
+    "status": "modified",
+    "additions": 2,
+    "deletions": 0,
+    "changes": 2,
+    "blob_url": "https://github.com/honojs/hono/blob/b63fef0b57ee20f500e68867a52e450a5c7ca3dc/.github%2Fworkflows%2Fci.yml",
+    "raw_url": "https://github.com/honojs/hono/raw/b63fef0b57ee20f500e68867a52e450a5c7ca3dc/.github%2Fworkflows%2Fci.yml",
+    "contents_url": "https://api.github.com/repos/honojs/hono/contents/.github%2Fworkflows%2Fci.yml?ref=b63fef0b57ee20f500e68867a52e450a5c7ca3dc",
+    "patch": "@@ -57,6 +57,8 @@ jobs:\n           node-version-file: '.tool-versions'\n       - run: pnpm run check\n       - run: pnpm run editorconfig-checker -format github-actions\n+        env:\n+          GITHUB_TOKEN: ${{ github.token }}\n       - run: pnpm run build\n       - run: pnpm run test\n       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5"
+  }
+]

@@ -92,6 +92,14 @@ Full layout, schemas, API: `02_IMPLEMENTATION_PLAN.md` §2–§5c.
 - **Core engine (Phase 1):** `analyzePr(input, ctx)` in `src/core/analyze.ts` is the pure entry point; `ctx.registry` holds pre-fetched registry results keyed `${ecosystem}:${name}` and `ctx.now` is injected. Checks put score in `Finding.points` (use `pointsOnFirst` so a check's points aren't double counted); `computeScore` caps each check at its weight. `extractDependencies` (core) tells the server which registry lookups to make. Test helpers: `tests/core/helpers.ts` (`pr`, `file`, `addPatch`).
 - Typosquat reference lists in `src/core/data/popular-packages.ts` are short (~100 npm/PyPI names); extend later, not exhaustive.
 - Secret test fixtures are assembled at runtime (`'AKIA' + ...`) so no real-looking token literal lives in the repo.
+- **Phase 2 server:** `createApp(deps)` takes injectable `github`, `registry`, `store`, `now` (tests use `tests/server/fakes.ts`: `fakeNet`, `serveFixture`, `makeDeps`, `post`; fake `fetch` honors AbortSignal). Real captured GitHub payloads live in `tests/fixtures/github/` (honojs/hono #5680, #5671, a 404). Add fixtures from real public PRs, don't hand-write formats.
+- `.env` is auto-loaded by `src/server/config.ts` (`process.loadEnvFile`) before `env` is read; it is git-ignored and holds `GITHUB_TOKEN` locally. Prod uses Secret Manager.
+- Error codes now also include `REPORT_NOT_FOUND` (404). Upstream 403 is treated as rate limiting only when remaining=0 / retry-after / "rate limit" message; otherwise NOT_FOUND_OR_PRIVATE. On GITHUB_RATE_LIMITED the last stored report for that PR is served with `stale: true`.
+- Report cache key = `owner__repo__pr__headsha__engine` (lowercase). A cache hit still makes one conditional GitHub call for PR metadata (~0.5 s locally; 304s don't count against quota).
+- Client IP for limiting = right-most `X-Forwarded-For` entry (Cloud Run appends it). Limits are per instance (30 analyses/10 min, 120 req/min).
+- Firestore store was smoke-tested live with ADC (set/get/TTL fields). Cache bodies are stored as JSON strings; doc ids are sha256 of the key.
+- Registry lookups: npm uses the abbreviated doc, and only fetches full doc + weekly downloads when the package has <= 5 versions (new/obscure); 40 lookups max per analysis, 1.5 s timeout, 24 h cache, failures => `unknown`.
+- C10 also flags non-dependency, non-automation `Bot` authors (labelled "not necessarily AI") and body phrases like "an AI maintainer" (found from real PR #5680).
 - _(add: upstream quirks, flaky tests, environment issues, decisions that surprised you)_
 
 ## 8. Project facts  <!-- Phase 0/7 fill in; no secrets -->

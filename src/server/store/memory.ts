@@ -2,6 +2,7 @@ import type { AuditEntry, Flags, Store } from './store.ts';
 
 export class MemoryStore implements Store {
   private reports = new Map<string, unknown>();
+  private reportKeys = new Map<string, string>();
   private cache = new Map<
     string,
     { etag?: string; body: unknown; fetchedAt: number; expireAt: number }
@@ -15,6 +16,12 @@ export class MemoryStore implements Store {
   }
   async putReport(id: string, report: unknown) {
     this.reports.set(id, report);
+  }
+  async getReportId(key: string) {
+    return this.reportKeys.get(key);
+  }
+  async putReportKey(key: string, id: string) {
+    this.reportKeys.set(key, id);
   }
   async getCache(key: string) {
     const hit = this.cache.get(key);

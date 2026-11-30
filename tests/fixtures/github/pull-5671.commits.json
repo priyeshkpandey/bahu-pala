@@ -1,0 +1,84 @@
+[
+  {
+    "sha": "b63fef0b57ee20f500e68867a52e450a5c7ca3dc",
+    "node_id": "C_kwDOGiE5WNoAKGI2M2ZlZjBiNTdlZTIwZjUwMGU2ODg2N2E1MmU0NTBhNWM3Y2EzZGM",
+    "commit": {
+      "author": {
+        "name": "Yusuke Wada",
+        "email": "yusuke@kamawada.com",
+        "date": "2026-11-23T09:25:57Z"
+      },
+      "committer": {
+        "name": "Yusuke Wada",
+        "email": "yusuke@kamawada.com",
+        "date": "2026-11-23T09:25:57Z"
+      },
+      "message": "ci: pass a token to editorconfig-checker",
+      "tree": {
+        "sha": "6f5a66f7d67d4c99abf6e84e2b35709e5eba0a2f",
+        "url": "https://api.github.com/repos/honojs/hono/git/trees/6f5a66f7d67d4c99abf6e84e2b35709e5eba0a2f"
+      },
+      "url": "https://api.github.com/repos/honojs/hono/git/commits/b63fef0b57ee20f500e68867a52e450a5c7ca3dc",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/honojs/hono/commits/b63fef0b57ee20f500e68867a52e450a5c7ca3dc",
+    "html_url": "https://github.com/honojs/hono/commit/b63fef0b57ee20f500e68867a52e450a5c7ca3dc",
+    "comments_url": "https://api.github.com/repos/honojs/hono/commits/b63fef0b57ee20f500e68867a52e450a5c7ca3dc/comments",
+    "author": {
+      "login": "yusukebe",
+      "id": 10682,
+      "node_id": "MDQ6VXNlcjEwNjgy",
+      "avatar_url": "https://avatars.githubusercontent.com/u/10682?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/yusukebe",
+      "html_url": "https://github.com/yusukebe",
+      "followers_url": "https://api.github.com/users/yusukebe/followers",
+      "following_url": "https://api.github.com/users/yusukebe/following{/other_user}",
+      "gists_url": "https://api.github.com/users/yusukebe/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/yusukebe/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/yusukebe/subscriptions",
+      "organizations_url": "https://api.github.com/users/yusukebe/orgs",
+      "repos_url": "https://api.github.com/users/yusukebe/repos",
+      "events_url": "https://api.github.com/users/yusukebe/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/yusukebe/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "yusukebe",
+      "id": 10682,
+      "node_id": "MDQ6VXNlcjEwNjgy",
+      "avatar_url": "https://avatars.githubusercontent.com/u/10682?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/yusukebe",
+      "html_url": "https://github.com/yusukebe",
+      "followers_url": "https://api.github.com/users/yusukebe/followers",
+      "following_url": "https://api.github.com/users/yusukebe/following{/other_user}",
+      "gists_url": "https://api.github.com/users/yusukebe/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/yusukebe/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/yusukebe/subscriptions",
+      "organizations_url": "https://api.github.com/users/yusukebe/orgs",
+      "repos_url": "https://api.github.com/users/yusukebe/repos",
+      "events_url": "https://api.github.com/users/yusukebe/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/yusukebe/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+        "url": "https://api.github.com/repos/honojs/hono/commits/cd50668335738d170ecd03e783f2f2d5317b95d6",
+        "html_url": "https://github.com/honojs/hono/commit/cd50668335738d170ecd03e783f2f2d5317b95d6"
+      }
+    ]
+  }
+]

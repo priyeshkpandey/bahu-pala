@@ -9,6 +9,10 @@ const GEN_WITH =
 const BRANCH = /^(?:claude|copilot|codex|cursor|jules|devin|aider|openai|ai)\//i;
 const AI_BOT_LOGINS =
   /^(?:copilot(?:-swe-agent)?|devin-ai-integration|claude|openai-codex|google-labs-jules|cursor)(?:\[bot\])?$/i;
+const BODY_AI =
+  /\b(?:an? AI (?:maintainer|agent|assistant|bot|coding)|AI-generated|(?:generated|written|authored) by (?:an? )?(?:AI|LLM))\b/i;
+const NON_AI_BOTS =
+  /^(?:github-actions|github-merge-queue|release-please|changeset-bot|web-flow|pre-commit-ci|allcontributors|codecov|netlify|vercel)(?:\[bot\])?$/i;
 const DEP_BOT_LOGINS = /^(?:dependabot|renovate|greenkeeper|snyk-bot|pyup-bot|depfu)(?:\[bot\])?$/i;
 
 export function isDepBot(input: PrInput): boolean {
@@ -18,7 +22,15 @@ export function isDepBot(input: PrInput): boolean {
 export function detectAiSignals(input: PrInput): AiSignal[] {
   const out: AiSignal[] = [];
   const m = input.meta;
-  if (AI_BOT_LOGINS.test(m.authorLogin)) out.push({ kind: 'bot-author', detail: m.authorLogin });
+  if (AI_BOT_LOGINS.test(m.authorLogin))
+    out.push({ kind: 'bot-author', detail: 'AI agent account' });
+  else if (
+    m.authorType === 'Bot' &&
+    !DEP_BOT_LOGINS.test(m.authorLogin) &&
+    !NON_AI_BOTS.test(m.authorLogin)
+  ) {
+    out.push({ kind: 'bot-author', detail: 'bot account (not necessarily AI)' });
+  }
   if (BRANCH.test(m.headRef)) out.push({ kind: 'branch', detail: m.headRef.split('/')[0] ?? '' });
   for (const c of input.commits) {
     const co = COAUTHOR.exec(c.message);
@@ -26,7 +38,7 @@ export function detectAiSignals(input: PrInput): AiSignal[] {
     else if (GEN_WITH.test(c.message))
       out.push({ kind: 'generated-with', detail: 'AI "generated with" note in a commit' });
   }
-  if (GEN_WITH.test(input.body) || COAUTHOR.test(input.body)) {
+  if (GEN_WITH.test(input.body) || COAUTHOR.test(input.body) || BODY_AI.test(input.body)) {
     out.push({ kind: 'body', detail: 'AI attribution in the PR description' });
   }
   const seen = new Set<string>();

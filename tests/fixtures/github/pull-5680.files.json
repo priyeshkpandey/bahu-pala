@@ -1,0 +1,62 @@
+[
+  {
+    "sha": "6e74924654485cb7ad71187203157b207d636c74",
+    "filename": "src/helper/streaming/sse.test.tsx",
+    "status": "modified",
+    "additions": 19,
+    "deletions": 0,
+    "changes": 19,
+    "blob_url": "https://github.com/honojs/hono/blob/518e10eceb0bfea87d657fd156f6b50280ad5a15/src%2Fhelper%2Fstreaming%2Fsse.test.tsx",
+    "raw_url": "https://github.com/honojs/hono/raw/518e10eceb0bfea87d657fd156f6b50280ad5a15/src%2Fhelper%2Fstreaming%2Fsse.test.tsx",
+    "contents_url": "https://api.github.com/repos/honojs/hono/contents/src%2Fhelper%2Fstreaming%2Fsse.test.tsx?ref=518e10eceb0bfea87d657fd156f6b50280ad5a15",
+    "patch": "@@ -186,6 +186,25 @@ describe('SSE Streaming helper', () => {\n     expect(onError).toBeCalledWith(new Error('Test error'), expect.anything()) // 2nd argument is StreamingApi instance\n   })\n \n+  it('Check stream Response if error occurred with a sync onError', async () => {\n+    let caught: string | undefined\n+    const res = streamSSE(\n+      c,\n+      async () => {\n+        throw new Error('Test error')\n+      },\n+      (e) => {\n+        caught = e.message\n+      }\n+    )\n+    if (!res.body) {\n+      throw new Error('Body is null')\n+    }\n+    const { value } = await res.body.getReader().read()\n+    expect(new TextDecoder().decode(value)).toBe('event: error\\ndata: Test error\\n\\n')\n+    expect(caught).toBe('Test error')\n+  })\n+\n   it('Check streamSSE Response via Promise<string>', async () => {\n     const res = streamSSE(c, async (stream) => {\n       await stream.writeSSE({ data: Promise.resolve('Async Message') })"
+  },
+  {
+    "sha": "b8b47ab2adeea2118a6d652c53ea436e48f09e91",
+    "filename": "src/helper/streaming/sse.ts",
+    "status": "modified",
+    "additions": 2,
+    "deletions": 2,
+    "changes": 4,
+    "blob_url": "https://github.com/honojs/hono/blob/518e10eceb0bfea87d657fd156f6b50280ad5a15/src%2Fhelper%2Fstreaming%2Fsse.ts",
+    "raw_url": "https://github.com/honojs/hono/raw/518e10eceb0bfea87d657fd156f6b50280ad5a15/src%2Fhelper%2Fstreaming%2Fsse.ts",
+    "contents_url": "https://api.github.com/repos/honojs/hono/contents/src%2Fhelper%2Fstreaming%2Fsse.ts?ref=518e10eceb0bfea87d657fd156f6b50280ad5a15",
+    "patch": "@@ -48,7 +48,7 @@ export class SSEStreamingApi extends StreamingApi {\n const run = async (\n   stream: SSEStreamingApi,\n   cb: (stream: SSEStreamingApi) => Promise<void>,\n-  onError?: (e: Error, stream: SSEStreamingApi) => Promise<void>\n+  onError?: (e: Error, stream: SSEStreamingApi) => void | Promise<void>\n ): Promise<void> => {\n   try {\n     await cb(stream)\n@@ -73,7 +73,7 @@ const contextStash: WeakMap<ReadableStream, Context> = new WeakMap<ReadableStrea\n export const streamSSE = (\n   c: Context,\n   cb: (stream: SSEStreamingApi) => Promise<void>,\n-  onError?: (e: Error, stream: SSEStreamingApi) => Promise<void>\n+  onError?: (e: Error, stream: SSEStreamingApi) => void | Promise<void>\n ): Response => {\n   const { readable, writable } = new TransformStream()\n   const stream = new SSEStreamingApi(writable, readable)"
+  },
+  {
+    "sha": "531d5c9a3330aa0733e1571e8117afa9db2b56f2",
+    "filename": "src/helper/streaming/stream.test.ts",
+    "status": "modified",
+    "additions": 17,
+    "deletions": 0,
+    "changes": 17,
+    "blob_url": "https://github.com/honojs/hono/blob/518e10eceb0bfea87d657fd156f6b50280ad5a15/src%2Fhelper%2Fstreaming%2Fstream.test.ts",
+    "raw_url": "https://github.com/honojs/hono/raw/518e10eceb0bfea87d657fd156f6b50280ad5a15/src%2Fhelper%2Fstreaming%2Fstream.test.ts",
+    "contents_url": "https://api.github.com/repos/honojs/hono/contents/src%2Fhelper%2Fstreaming%2Fstream.test.ts?ref=518e10eceb0bfea87d657fd156f6b50280ad5a15",
+    "patch": "@@ -125,4 +125,21 @@ describe('Basic Streaming Helper', () => {\n     expect(onError).toBeCalledTimes(1)\n     expect(onError).toBeCalledWith(new Error('error'), expect.anything()) // 2nd argument is StreamingApi instance\n   })\n+\n+  it('Check stream Response if error occurred with a sync onError', async () => {\n+    const res = stream(\n+      c,\n+      async () => {\n+        throw new Error('error')\n+      },\n+      (e, stream) => {\n+        stream.write(`caught: ${e.message}`)\n+      }\n+    )\n+    if (!res.body) {\n+      throw new Error('Body is null')\n+    }\n+    const { value } = await res.body.getReader().read()\n+    expect(new TextDecoder().decode(value)).toBe('caught: error')\n+  })\n })"
+  },
+  {
+    "sha": "c8139a065050d56f38d4aa0b319fedc3bc900b3b",
+    "filename": "src/helper/streaming/stream.ts",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 1,
+    "changes": 2,
+    "blob_url": "https://github.com/honojs/hono/blob/518e10eceb0bfea87d657fd156f6b50280ad5a15/src%2Fhelper%2Fstreaming%2Fstream.ts",
+    "raw_url": "https://github.com/honojs/hono/raw/518e10eceb0bfea87d657fd156f6b50280ad5a15/src%2Fhelper%2Fstreaming%2Fstream.ts",
+    "contents_url": "https://api.github.com/repos/honojs/hono/contents/src%2Fhelper%2Fstreaming%2Fstream.ts?ref=518e10eceb0bfea87d657fd156f6b50280ad5a15",
+    "patch": "@@ -7,7 +7,7 @@ const contextStash: WeakMap<ReadableStream, Context> = new WeakMap<ReadableStrea\n export const stream = (\n   c: Context,\n   cb: (stream: StreamingApi) => Promise<void>,\n-  onError?: (e: Error, stream: StreamingApi) => Promise<void>\n+  onError?: (e: Error, stream: StreamingApi) => void | Promise<void>\n ): Response => {\n   const { readable, writable } = new TransformStream()\n   const stream = new StreamingApi(writable, readable)"
+  },
+  {
+    "sha": "53f20883eecceff7ab13ffad59c0d280e9d4316f",
+    "filename": "src/helper/streaming/text.ts",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 1,
+    "changes": 2,
+    "blob_url": "https://github.com/honojs/hono/blob/518e10eceb0bfea87d657fd156f6b50280ad5a15/src%2Fhelper%2Fstreaming%2Ftext.ts",
+    "raw_url": "https://github.com/honojs/hono/raw/518e10eceb0bfea87d657fd156f6b50280ad5a15/src%2Fhelper%2Fstreaming%2Ftext.ts",
+    "contents_url": "https://api.github.com/repos/honojs/hono/contents/src%2Fhelper%2Fstreaming%2Ftext.ts?ref=518e10eceb0bfea87d657fd156f6b50280ad5a15",
+    "patch": "@@ -6,7 +6,7 @@ import { stream } from './'\n export const streamText = (\n   c: Context,\n   cb: (stream: StreamingApi) => Promise<void>,\n-  onError?: (e: Error, stream: StreamingApi) => Promise<void>\n+  onError?: (e: Error, stream: StreamingApi) => void | Promise<void>\n ): Response => {\n   c.header('Content-Type', TEXT_PLAIN)\n   c.header('X-Content-Type-Options', 'nosniff')"
+  }
+]

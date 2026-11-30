@@ -1,0 +1,101 @@
+import { readFileSync } from 'node:fs';
+import { MemoryAnalytics } from '../../src/server/analytics/memory.ts';
+import { createApp } from '../../src/server/app.ts';
+import type { Deps } from '../../src/server/deps.ts';
+import { createGithubClient } from '../../src/server/integrations/github.ts';
+import { createRegistryClient } from '../../src/server/integrations/registries.ts';
+import { MemorySink } from '../../src/server/metrics/sink-memory.ts';
+import { MemoryStore } from '../../src/server/store/memory.ts';
+
+export const fixture = (name: string) =>
+  JSON.parse(
+    readFileSync(new URL(`../fixtures/github/${name}.json`, import.meta.url), 'utf8'),
+  ) as any;
+
+export interface FakeNet {
+  calls: string[];
+  /** path (after api.github.com) -> response; function form for dynamic replies */
+  github: Map<string, (req: { ifNoneMatch?: string }) => Response>;
+  registry: Map<string, () => Response | Promise<Response>>;
+  fetch: typeof fetch;
+}
+
+export const json = (body: unknown, init: ResponseInit & { etag?: string } = {}) =>
+  new Response(JSON.stringify(body), {
+    status: init.status ?? 200,
+    headers: {
+      'content-type': 'application/json',
+      ...(init.etag ? { etag: init.etag } : {}),
+      ...(init.headers as object),
+    },
+  });
+
+export function fakeNet(): FakeNet {
+  const net: FakeNet = {
+    calls: [],
+    github: new Map(),
+    registry: new Map(),
+    fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      net.calls.push(url.host + url.pathname + url.search);
+      if (url.host === 'api.github.com') {
+        const h = net.github.get(url.pathname + url.search);
+        if (!h) return json({ message: 'Not Found' }, { status: 404 });
+        const inm = (init?.headers as Record<string, string> | undefined)?.['If-None-Match'];
+        return h({ ifNoneMatch: inm });
+      }
+      const r = net.registry.get(url.host + url.pathname);
+      if (!r) return json({}, { status: 404 });
+      const pending = Promise.resolve(r());
+      const signal = init?.signal;
+      if (!signal) return pending;
+      // Like real fetch, honor AbortSignal (timeouts).
+      return Promise.race([
+        pending,
+        new Promise<Response>((_, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+        ),
+      ]);
+    }) as typeof fetch,
+  };
+  return net;
+}
+
+/** Serves a captured real PR (pulls/N, files, commits) under the fake GitHub. */
+export function serveFixture(
+  net: FakeNet,
+  owner: string,
+  repo: string,
+  n: number,
+  name: string,
+  opts: { files?: unknown; sha?: string } = {},
+) {
+  const base = `/repos/${owner}/${repo}/pulls/${n}`;
+  const pull = fixture(name);
+  if (opts.sha) pull.head.sha = opts.sha;
+  net.github.set(base, () => json(pull, { etag: `"pull-${pull.head.sha}"` }));
+  net.github.set(`${base}/files?per_page=100&page=1`, () =>
+    json(opts.files ?? fixture(`${name}.files`), { etag: '"files"' }),
+  );
+  net.github.set(`${base}/commits?per_page=100`, () => json(fixture(`${name}.commits`)));
+}
+
+export function makeDeps(net: FakeNet, clock = { t: Date.parse('2026-11-30T12:00:00Z') }) {
+  const store = new MemoryStore();
+  const deps: Deps = {
+    store,
+    sink: new MemorySink(),
+    analytics: new MemoryAnalytics(),
+    github: createGithubClient({ token: 'test-token', store, fetchImpl: net.fetch }),
+    registry: createRegistryClient({ store, fetchImpl: net.fetch, now: () => clock.t }),
+    now: () => clock.t,
+  };
+  return { deps, store, app: createApp(deps), clock };
+}
+
+export const post = (app: ReturnType<typeof createApp>, url: string, ip = '1.1.1.1') =>
+  app.request('/api/analyze', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+    body: JSON.stringify({ url }),
+  });
