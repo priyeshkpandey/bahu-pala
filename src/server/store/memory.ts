@@ -60,6 +60,10 @@ export class MemoryStore implements Store {
   async getAdmin(githubId: number) {
     return this.admins.get(githubId);
   }
+  async getAdminIdByLogin(login: string) {
+    for (const [id, a] of this.admins) if (a.login.toLowerCase() === login.toLowerCase()) return id;
+    return undefined;
+  }
   async putAdmin(githubId: number, admin: { login: string; firstLoginAt: string }) {
     this.admins.set(githubId, admin);
   }

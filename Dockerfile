@@ -3,7 +3,8 @@ FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY tsconfig.json tsconfig.build.json vite.config.ts ./
+COPY tsconfig.json tsconfig.build.json vite.config.ts vite.admin.config.ts ./
+COPY scripts/vite-purge.ts ./scripts/vite-purge.ts
 COPY src ./src
 RUN npm run build
 

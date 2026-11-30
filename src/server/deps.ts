@@ -1,4 +1,5 @@
 import type { Analytics } from './analytics/analytics.ts';
+import { BigQueryAnalytics } from './analytics/bigquery.ts';
 import { MemoryAnalytics } from './analytics/memory.ts';
 import { env } from './config.ts';
 import type { GithubClient } from './integrations/github.ts';
@@ -43,7 +44,10 @@ export function createDeps(): Deps {
       smokeSecret: env.smokeSecret,
     }),
     state,
-    analytics: new MemoryAnalytics(),
+    analytics:
+      env.storage === 'gcp'
+        ? new BigQueryAnalytics({ project: env.gcpProject, dataset: env.bqDataset })
+        : new MemoryAnalytics(),
     github: createGithubClient({
       token: env.githubToken,
       store,

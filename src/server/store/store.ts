@@ -42,6 +42,8 @@ export interface Store {
   getFlags(): Promise<Flags>;
   setFlag(key: string, value: unknown): Promise<void>;
   getAdmin(githubId: number): Promise<{ login: string; firstLoginAt: string } | undefined>;
+  /** Numeric id already pinned for this (case-insensitive) login, if any. Prevents a re-registered username from becoming admin. */
+  getAdminIdByLogin(login: string): Promise<number | undefined>;
   putAdmin(githubId: number, admin: { login: string; firstLoginAt: string }): Promise<void>;
   audit(entry: AuditEntry): Promise<void>;
 }

@@ -96,11 +96,21 @@ export class FirestoreStore implements Store {
     const d = (await this.db.collection('adminUsers').doc(String(githubId)).get()).data();
     return d ? { login: String(d.login), firstLoginAt: String(d.first_login_at) } : undefined;
   }
-  async putAdmin(githubId: number, admin: { login: string; firstLoginAt: string }) {
-    await this.db
+  async getAdminIdByLogin(login: string) {
+    const snap = await this.db
       .collection('adminUsers')
-      .doc(String(githubId))
-      .set({ login: admin.login, first_login_at: admin.firstLoginAt });
+      .where('login_lc', '==', login.toLowerCase())
+      .limit(1)
+      .get();
+    const id = snap.docs[0]?.id;
+    return id ? Number(id) : undefined;
+  }
+  async putAdmin(githubId: number, admin: { login: string; firstLoginAt: string }) {
+    await this.db.collection('adminUsers').doc(String(githubId)).set({
+      login: admin.login,
+      login_lc: admin.login.toLowerCase(),
+      first_login_at: admin.firstLoginAt,
+    });
   }
   async audit(entry: AuditEntry) {
     await this.db

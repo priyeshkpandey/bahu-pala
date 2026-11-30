@@ -12,6 +12,17 @@ export const env = {
   storage: (process.env.STORAGE ?? 'memory') as 'memory' | 'gcp',
   githubToken: process.env.GITHUB_TOKEN || undefined,
   ipHashPepper: process.env.IP_HASH_PEPPER ?? 'dev-only-pepper',
+  publicUrl: process.env.PUBLIC_URL || undefined,
+  oauthClientId: process.env.GITHUB_OAUTH_CLIENT_ID || undefined,
+  oauthClientSecret: process.env.GITHUB_OAUTH_CLIENT_SECRET || undefined,
+  adminLogins: (process.env.ADMIN_GITHUB_LOGINS ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+  schedulerSa:
+    process.env.SCHEDULER_SA_EMAIL ?? 'bahu-pala-scheduler@bahu-pala.iam.gserviceaccount.com',
+  gcpProject: process.env.GOOGLE_CLOUD_PROJECT ?? 'bahu-pala',
+  bqDataset: process.env.BQ_DATASET ?? 'bahu_pala',
   sessionSecret: process.env.SESSION_SECRET ?? 'dev-only-session-secret',
   smokeSecret: process.env.SMOKE_SECRET || undefined,
   metricsEnabled: (process.env.METRICS_ENABLED ?? 'true') !== 'false',

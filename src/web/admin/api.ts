@@ -1,0 +1,67 @@
+export interface Range {
+  from: string;
+  to: string;
+  synthetic: boolean;
+  device?: string;
+}
+export interface ViewResponse {
+  view: string;
+  range: { from: string; to: string; synthetic: boolean };
+  data: Record<string, Array<Record<string, unknown>>>;
+  derived?: Record<
+    string,
+    { on_rate: number; off_rate: number; test: { z: number; p: number } | null }
+  >;
+}
+
+let csrf = '';
+
+export async function me(): Promise<{ login: string }> {
+  const res = await fetch('/api/admin/me', { credentials: 'same-origin' });
+  if (!res.ok) throw new Error('not signed in');
+  const j = (await res.json()) as { login: string; csrf: string };
+  csrf = j.csrf;
+  return j;
+}
+
+const qs = (r: Range & { name?: string }) =>
+  new URLSearchParams({
+    from: r.from,
+    to: r.to,
+    synthetic: String(r.synthetic),
+    ...(r.device ? { device: r.device } : {}),
+    ...(r.name ? { name: r.name } : {}),
+  }).toString();
+
+export async function view(name: string, r: Range): Promise<ViewResponse> {
+  const res = await fetch(`/api/admin/view/${name}?${qs(r)}`, { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`${res.status}`);
+  return (await res.json()) as ViewResponse;
+}
+
+async function send(path: string, body: unknown): Promise<Response> {
+  return fetch(path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json', 'x-csrf': csrf },
+    body: JSON.stringify(body),
+  });
+}
+
+export const getFlags = async () =>
+  (await fetch('/api/admin/flags', { credentials: 'same-origin' })).json() as Promise<{
+    metrics_enabled: boolean;
+    sample_rates: Record<string, number>;
+  }>;
+export const setFlags = (b: { metrics_enabled?: boolean; sample_rates?: Record<string, number> }) =>
+  send('/api/admin/flags', b);
+export const runRollup = (day?: string) => send('/api/admin/rollup', day ? { day } : {});
+
+export async function exportCsv(r: Range, name: string): Promise<Blob> {
+  const res = await fetch(`/api/admin/events.csv?${qs({ ...r, name })}`, {
+    credentials: 'same-origin',
+    headers: { 'x-csrf': csrf },
+  });
+  if (!res.ok) throw new Error(`${res.status}`);
+  return res.blob();
+}

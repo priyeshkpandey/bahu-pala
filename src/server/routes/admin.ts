@@ -1,0 +1,187 @@
+import type { Context } from 'hono';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { VIEWS } from '../analytics/queries.ts';
+import type { Auth } from '../auth/github-oauth.ts';
+import type { Session } from '../auth/session.ts';
+import { safeEqual } from '../auth/session.ts';
+import type { Deps } from '../deps.ts';
+import { ApiError } from '../errors.ts';
+import { after } from '../util.ts';
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY = 86_400_000;
+
+/** Two-proportion z-test (pooled). Returns z and a two-sided p-value via a normal approximation. */
+export function twoProportionZ(
+  x1: number,
+  n1: number,
+  x2: number,
+  n2: number,
+): { z: number; p: number } | null {
+  if (n1 < 1 || n2 < 1) return null;
+  const p = (x1 + x2) / (n1 + n2);
+  const se = Math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2));
+  if (se === 0) return null;
+  const z = (x1 / n1 - x2 / n2) / se;
+  const cdf = (v: number) => {
+    const t = 1 / (1 + 0.2316419 * Math.abs(v));
+    const d = 0.3989423 * Math.exp((-v * v) / 2);
+    const prob =
+      d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    return v > 0 ? 1 - prob : prob;
+  };
+  return {
+    z: Math.round(z * 100) / 100,
+    p: Math.round(2 * (1 - cdf(Math.abs(z))) * 10000) / 10000,
+  };
+}
+
+function range(
+  c: Context,
+  now: number,
+): { from: string; to: string; synth: boolean; device: string; name: string } {
+  const today = new Date(now).toISOString().slice(0, 10);
+  const to = c.req.query('to') ?? today;
+  const from =
+    c.req.query('from') ?? new Date(Date.parse(to) - 13 * DAY).toISOString().slice(0, 10);
+  const bad =
+    !DATE_RE.test(from) ||
+    !DATE_RE.test(to) ||
+    Number.isNaN(Date.parse(from)) ||
+    Number.isNaN(Date.parse(to));
+  if (bad || from > to || Date.parse(to) - Date.parse(from) > 90 * DAY)
+    throw new ApiError('INVALID_URL', 'Invalid date range (max 90 days).');
+  const device = c.req.query('device') ?? '';
+  const name = c.req.query('name') ?? '';
+  if (!/^[a-z]{0,12}$/.test(device) || !/^[a-z_]{0,40}$/.test(name))
+    throw new ApiError('INVALID_URL', 'Invalid filter.');
+  return { from, to, synth: c.req.query('synthetic') === 'true', device, name };
+}
+
+const FlagsSchema = z.object({
+  metrics_enabled: z.boolean().optional(),
+  sample_rates: z.record(z.string().regex(/^[a-z_]{1,20}$/), z.number().min(0).max(1)).optional(),
+});
+
+export async function runRollup(deps: Deps, day: string): Promise<void> {
+  await deps.analytics.query('rollup', { day });
+}
+
+/**
+ * Admin API. Every route is behind the guard: anonymous / non-admin => plain 404 (the surface is invisible),
+ * non-GET and CSV export require the per-session CSRF header, every request is audited after the response.
+ */
+export function createAdminRoutes(deps: Deps, auth: Auth): Hono<{ Variables: { admin: Session } }> {
+  const app = new Hono<{ Variables: { admin: Session } }>();
+
+  app.use('*', async (c, next) => {
+    const s = await auth.admin(c);
+    if (!s) return c.notFound();
+    const needsCsrf = c.req.method !== 'GET' || c.req.path.endsWith('/events.csv');
+    if (needsCsrf && !safeEqual(c.req.header('x-csrf') ?? '', s.csrf))
+      return c.json({ error: { code: 'INVALID_EVENTS', message: 'CSRF check failed.' } }, 403);
+    c.set('admin', s);
+    await next();
+    after(() =>
+      deps.store.audit({
+        ts: new Date(deps.now()).toISOString(),
+        login: s.login,
+        action: `${c.req.method} ${c.req.path}`,
+        detail: c.res.status.toString(),
+      }),
+    );
+  });
+
+  app.get('/me', (c) => c.json({ login: c.get('admin').login, csrf: c.get('admin').csrf }));
+
+  app.get('/view/:view', async (c) => {
+    const view = c.req.param('view');
+    const subs = VIEWS[view];
+    if (!subs) return c.notFound();
+    const r = range(c, deps.now());
+    const entries = await Promise.all(
+      subs.map(
+        async (name) =>
+          [name.split('.')[1] ?? name, await deps.analytics.query(name, { ...r })] as const,
+      ),
+    );
+    const data = Object.fromEntries(entries);
+    let derived: unknown;
+    if (view === 'social') {
+      const rows = (data.exp ?? []) as Array<{
+        exp: string;
+        sessions: number;
+        submitted: number;
+        succeeded: number;
+        engaged: number;
+      }>;
+      const on = rows.find((x) => x.exp === 'on');
+      const off = rows.find((x) => x.exp === 'off');
+      if (on && off) {
+        derived = Object.fromEntries(
+          (['submitted', 'succeeded', 'engaged'] as const).map((k) => [
+            k,
+            {
+              on_rate: on[k] / Math.max(on.sessions, 1),
+              off_rate: off[k] / Math.max(off.sessions, 1),
+              test: twoProportionZ(on[k], on.sessions, off[k], off.sessions),
+            },
+          ]),
+        );
+      }
+    }
+    return c.json({ view, range: { from: r.from, to: r.to, synthetic: r.synth }, data, derived });
+  });
+
+  app.get('/events.csv', async (c) => {
+    const r = range(c, deps.now());
+    const rows = await deps.analytics.query('export.events', { ...r });
+    const cols = rows[0] ? Object.keys(rows[0]) : ['id', 'ts', 'name'];
+    const esc = (v: unknown) => {
+      let s = v === null || v === undefined ? '' : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const body = [
+      cols.join(','),
+      ...rows.map((row) => cols.map((k) => esc(row[k])).join(',')),
+    ].join('\n');
+    return new Response(`${body}\n`, {
+      headers: {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': `attachment; filename="events-${r.from}_${r.to}.csv"`,
+      },
+    });
+  });
+
+  app.get('/flags', async (c) => {
+    const f = await deps.store.getFlags();
+    return c.json({
+      metrics_enabled: typeof f.METRICS_ENABLED === 'boolean' ? f.METRICS_ENABLED : true,
+      sample_rates: (f.SAMPLE_RATES as Record<string, number> | undefined) ?? {},
+    });
+  });
+
+  app.post('/flags', async (c) => {
+    const parsed = FlagsSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) throw new ApiError('INVALID_EVENTS', 'Invalid flags.');
+    if (parsed.data.metrics_enabled !== undefined)
+      await deps.store.setFlag('METRICS_ENABLED', parsed.data.metrics_enabled);
+    if (parsed.data.sample_rates)
+      await deps.store.setFlag('SAMPLE_RATES', parsed.data.sample_rates);
+    return c.json({ ok: true });
+  });
+
+  app.post('/rollup', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { day?: string };
+    const day =
+      body.day && DATE_RE.test(body.day)
+        ? body.day
+        : new Date(deps.now() - DAY).toISOString().slice(0, 10);
+    await runRollup(deps, day);
+    return c.json({ ok: true, day });
+  });
+
+  return app;
+}

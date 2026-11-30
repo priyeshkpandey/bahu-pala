@@ -151,7 +151,8 @@ if [ -n "$SERVICE_URL" ]; then
       --uri="${SERVICE_URL}$3" --oidc-service-account-email="$SCHED_SA" --oidc-token-audience="$SERVICE_URL"
   }
   mk_job "${APP}-rollup" "15 3 * * *" /internal/rollup
-  mk_job "${APP}-public-stats" "7 * * * *" /internal/public-stats
+  # The public-stats endpoint arrives with the public statistics feature; enable then: ENABLE_PUBLIC_STATS_JOB=1
+  if [ "${ENABLE_PUBLIC_STATS_JOB:-0}" = 1 ]; then mk_job "${APP}-public-stats" "7 * * * *" /internal/public-stats; fi
 else
   echo "   Cloud Run service '$SERVICE' not deployed yet; re-run this script after the first deploy."
 fi

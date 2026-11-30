@@ -10,19 +10,24 @@
   "scripts": {
     "dev": "tsx scripts/dev.ts",
     "dev:server": "STORAGE=memory tsx watch src/server/index.ts",
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build -c vite.admin.config.ts && tsc -p tsconfig.build.json",
     "start": "node dist/server/index.js",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "icons": "tsx scripts/build-icons.ts",
-    "size-check": "tsx scripts/size-check.ts"
+    "size-check": "tsx scripts/size-check.ts",
+    "validate-queries": "tsx scripts/validate-queries.ts",
+    "seed": "tsx scripts/seed-fake-events.ts"
   },
   "dependencies": {
+    "@google-cloud/bigquery": "9.6.1",
     "@google-cloud/firestore": "9.4.1",
     "@google-cloud/pubsub": "6.4.1",
     "@hono/node-server": "^2.1.11",
+    "echarts": "6.1.0",
+    "google-auth-library": "11.3.4",
     "hono": "^4.13.23",
     "nanoid": "5.1.16",
     "zod": "^4.6.7"

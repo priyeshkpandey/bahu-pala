@@ -3,14 +3,19 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
+import type { OAuthOptions } from './auth/github-oauth.ts';
+import { authOptionsFromEnv, createAuth } from './auth/github-oauth.ts';
+import { createOidcVerifier } from './auth/oidc.ts';
 import { env } from './config.ts';
 import type { Deps } from './deps.ts';
 import { ApiError } from './errors.ts';
 import { analyzeSuccessProps, Collector } from './metrics/collector.ts';
 import { ipHash, TokenBucketLimiter } from './ratelimit.ts';
+import { createAdminRoutes, runRollup } from './routes/admin.ts';
 import { analyzeUrl, loadReport } from './routes/analyze.ts';
 import type { ScanInfo } from './routes/repo.ts';
 import { getSnapshot, nextPage, scanSuccessProps, startScan } from './routes/repo.ts';
+import { after } from './util.ts';
 
 const WEB_DIR = 'dist/web';
 const MAX_EV_BYTES = 32 * 1024;
@@ -26,17 +31,6 @@ const CSP = [
   "form-action 'self'",
   "object-src 'none'",
 ].join('; ');
-
-/** Runs after the current handler returns; failures are swallowed. */
-function after(fn: () => void): void {
-  setImmediate(() => {
-    try {
-      fn();
-    } catch {
-      // metrics must never throw
-    }
-  });
-}
 
 /**
  * Client IP: the right-most X-Forwarded-For entry (appended by Google's front end on Cloud Run).
@@ -55,8 +49,20 @@ export function clientIp(c: Context): string {
   }
 }
 
-export function createApp(deps: Deps): Hono {
+export interface AppOptions {
+  auth?: OAuthOptions;
+  /** Verifies Cloud Scheduler OIDC tokens (injectable for tests). */
+  oidc?: (token: string) => Promise<boolean>;
+  /** Directory holding the built admin SPA (served only to admins). */
+  adminDir?: string;
+}
+
+export function createApp(deps: Deps, options: AppOptions = {}): Hono {
   const app = new Hono();
+  const auth = createAuth(deps, options.auth ?? authOptionsFromEnv());
+  const oidc =
+    options.oidc ?? createOidcVerifier({ audience: env.publicUrl, email: env.schedulerSa });
+  const adminDir = options.adminDir ?? 'dist/admin';
   const general = new TokenBucketLimiter(120, 60_000, deps.now);
   const analyses = new TokenBucketLimiter(30, 600_000, deps.now);
   const scans = new TokenBucketLimiter(6, 600_000, deps.now);
@@ -121,6 +127,9 @@ export function createApp(deps: Deps): Hono {
         m.emit(
           'api_analyze',
           {
+            owner: result.pr.owner,
+            repo: result.pr.repo,
+            pr_number: result.pr.number,
             ...col.stages,
             total_ms: col.totalMs(),
             cache_hit: result.cached,
@@ -237,11 +246,54 @@ export function createApp(deps: Deps): Hono {
 
   app.get('/api/report/:id', async (c) => c.json(await loadReport(deps, c.req.param('id'))));
 
-  // Admin/internal surfaces are invisible until built (Phase 5), and to non-admins afterwards: plain 404.
+  // Admin/internal surfaces are invisible: anything not explicitly authorized is a plain 404.
+  app.get('/auth/login', (c) => auth.login(c));
+  app.get('/auth/callback', (c) => auth.callback(c));
+  app.post('/auth/logout', (c) => {
+    const s = auth.session(c);
+    if (!s || c.req.header('x-csrf') !== s.csrf) return c.notFound();
+    return auth.logout(c);
+  });
+  app.route('/api/admin', createAdminRoutes(deps, auth));
+
+  app.post('/internal/rollup', async (c) => {
+    const token = c.req.header('authorization')?.replace(/^Bearer /i, '') ?? '';
+    if (!token || !(await oidc(token))) return c.notFound();
+    const day = new Date(deps.now() - 86_400_000).toISOString().slice(0, 10);
+    const today = new Date(deps.now()).toISOString().slice(0, 10);
+    await runRollup(deps, day);
+    await runRollup(deps, today);
+    return c.json({ ok: true, days: [day, today] });
+  });
+  app.all('/internal/*', (c) => c.notFound());
+
+  // Admin SPA: only served to authenticated admins; everyone else gets 404.
+  const serveAdmin = async (c: Context) => {
+    if (!(await auth.admin(c)) || !existsSync(adminDir)) return c.notFound();
+    const rel = c.req.path.replace(/^\/admin\/?/, '');
+    const file =
+      rel && !rel.includes('..') && existsSync(`${adminDir}/${rel}`)
+        ? `${adminDir}/${rel}`
+        : `${adminDir}/index.html`;
+    const { readFile } = await import('node:fs/promises');
+    const ext = file.split('.').pop() ?? '';
+    const types: Record<string, string> = {
+      html: 'text/html; charset=utf-8',
+      js: 'text/javascript',
+      css: 'text/css',
+      woff2: 'font/woff2',
+      svg: 'image/svg+xml',
+      json: 'application/json',
+    };
+    c.header('Cache-Control', 'no-store');
+    return c.body(await readFile(file), 200, {
+      'Content-Type': types[ext] ?? 'application/octet-stream',
+    });
+  };
+  app.get('/admin', serveAdmin);
+  app.get('/admin/*', serveAdmin);
   app.all('/admin', (c) => c.notFound());
   app.all('/admin/*', (c) => c.notFound());
-  app.all('/internal/*', (c) => c.notFound());
-  app.all('/api/admin/*', (c) => c.notFound());
 
   app.all('/api/*', (c) =>
     c.json({ error: { code: 'NOT_FOUND', message: 'Unknown API route' } }, 404),

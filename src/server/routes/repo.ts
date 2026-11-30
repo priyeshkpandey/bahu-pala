@@ -202,6 +202,8 @@ export function scanSuccessProps(scan: ScanDoc, info: ScanInfo, durationMs: numb
   const hist: Record<string, number> = {};
   for (const r of scan.rows) hist[r.triageBand] = (hist[r.triageBand] ?? 0) + 1;
   return {
+    owner: scan.owner,
+    repo: scan.repo,
     graphql_cost: info.cost,
     remaining: info.remaining,
     pages: scan.pages,
