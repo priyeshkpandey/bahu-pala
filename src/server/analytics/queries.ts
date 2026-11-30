@@ -29,6 +29,15 @@ const HA = `reviewer_class IN ('human', 'ai')`;
 
 const q = (sql: string, params: QueryDef['params'] = RANGE): QueryDef => ({ sql, params });
 
+/** Public-statistics queries: fixed windows, NO parameters, always exclude synthetic traffic and non-counting reports. */
+const PUB = (days: number, name = 'analyze_success') => `WITH e AS (
+  SELECT * FROM \${EVENTS}
+  WHERE DATE(ts) >= DATE_SUB(CURRENT_DATE(), INTERVAL ${days} DAY) AND name = '${name}' AND NOT IFNULL(synthetic, FALSE)
+    ${name === 'analyze_success' ? `AND ${J('counts_toward_stats')} = 'true'` : `AND ${J('cache_hit')} = 'false'`} AND report_id IS NOT NULL
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY report_id ORDER BY ts) = 1
+)`;
+const PUB_PARAMS: QueryDef['params'] = {};
+
 export const QUERIES: Record<string, QueryDef> = {
   'overview.daily': q(`${E()}
 SELECT DATE(ts) AS day, COUNT(DISTINCT visitor_id) AS visitors, COUNT(DISTINCT session_id) AS sessions,
@@ -300,6 +309,52 @@ SELECT item_id, owner, repo, pr_number, side, reviewer_class AS cls, reviewer_na
 FROM r WHERE ${HA} AND quadrant IS NOT NULL AND (@cls = '' OR reviewer_class = @cls) AND (@quadrant = '' OR quadrant = @quadrant)
 ORDER BY snapshot_ts DESC LIMIT 200`,
     CMP,
+  ),
+
+  'public.core': q(
+    `${PUB(30)}
+SELECT COUNT(*) AS n, COUNTIF(${J('ai_signal')} = 'true') AS n_ai, COUNTIF(${J('ai_signal')} != 'true') AS n_other,
+  COUNTIF(${J('ai_signal')} = 'true' AND ${J('test_gap')} = 'true') AS gap_ai, COUNTIF(${J('ai_signal')} != 'true' AND ${J('test_gap')} = 'true') AS gap_other,
+  COUNT(${F('top3_risk_share')}) AS n_top3, APPROX_QUANTILES(${F('top3_risk_share')}, 2 IGNORE NULLS)[OFFSET(1)] AS top3_median,
+  APPROX_QUANTILES(${F('score')}, 2)[OFFSET(1)] AS score_median,
+  APPROX_QUANTILES(IF(${J('ai_signal')} = 'true', ${F('score')}, NULL), 2 IGNORE NULLS)[OFFSET(1)] AS score_median_ai,
+  APPROX_QUANTILES(IF(${J('ai_signal')} != 'true', ${F('score')}, NULL), 2 IGNORE NULLS)[OFFSET(1)] AS score_median_other,
+  SUM(IFNULL(${F('nonexistent_deps')}, 0)) AS phantom_deps, COUNTIF(IFNULL(${F('nonexistent_deps')}, 0) > 0) AS phantom_reports,
+  SUM(IFNULL(${F('secrets_count')}, 0)) AS secrets, COUNTIF(IFNULL(${F('secrets_count')}, 0) > 0) AS secret_reports,
+  MIN(DATE(ts)) AS since FROM e`,
+    PUB_PARAMS,
+  ),
+
+  'public.hist': q(
+    `${PUB(30)}
+SELECT LEAST(CAST(FLOOR(${F('score')} / 10) AS INT64), 9) AS bucket, COUNT(*) AS n FROM e GROUP BY 1 ORDER BY 1`,
+    PUB_PARAMS,
+  ),
+
+  'public.pulse': q(
+    `${PUB(7)}
+SELECT DATE(ts) AS day, COUNT(*) AS n, MAX(ts) AS last_ts, COUNTIF(ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)) AS last24h FROM e GROUP BY 1 ORDER BY 1`,
+    PUB_PARAMS,
+  ),
+
+  'public.top_check': q(
+    `${PUB(7, 'api_analyze')}, tot AS (SELECT COUNT(*) AS total FROM e)
+SELECT check_id, COUNT(*) AS fired, ANY_VALUE(tot.total) AS total FROM e CROSS JOIN tot, UNNEST(JSON_VALUE_ARRAY(props, '$.checks_fired')) AS check_id
+GROUP BY 1 ORDER BY fired DESC LIMIT 1`,
+    PUB_PARAMS,
+  ),
+
+  'public.totals': q(
+    `${PUB(90, 'api_analyze')}
+SELECT COUNT(*) AS reports, COUNT(DISTINCT CONCAT(${J('owner')}, '/', ${J('repo')})) AS repos, MIN(DATE(ts)) AS since FROM e`,
+    PUB_PARAMS,
+  ),
+
+  'public.ticker': q(
+    `${PUB(2)}
+SELECT ${J('language')} AS language, ${F('loc_effective')} AS loc, ${J('band')} AS band FROM e
+WHERE ts <= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 10 MINUTE) ORDER BY ts DESC LIMIT 5`,
+    PUB_PARAMS,
   ),
 
   rollup: q(

@@ -50,7 +50,7 @@ export function primaryLanguage(paths: string[]): string {
 }
 
 /** Derived, non-identifying stats carried by `analyze_success` (drives public stats; no diff content). */
-export function analyzeSuccessProps(report: Report, cached: boolean) {
+export function analyzeSuccessProps(report: Report, cached: boolean, withinDailyCap = true) {
   return {
     ai_signal: report.aiSignals.length > 0,
     test_gap: report.findings.some((f) => f.checkId === 'C2' && f.points > 0),
@@ -63,6 +63,6 @@ export function analyzeSuccessProps(report: Report, cached: boolean) {
       .length,
     nonexistent_deps: report.findings.filter((f) => f.checkId === 'C4' && f.severity === 'critical')
       .length,
-    counts_toward_stats: !cached && !report.depBot,
+    counts_toward_stats: !cached && !report.depBot && withinDailyCap,
   };
 }

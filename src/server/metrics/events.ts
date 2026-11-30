@@ -64,6 +64,12 @@ export const CLIENT_EVENTS = {
   queue_export: z.object({ format: s(10) }),
   scan_share: z.object({}),
   load_more: z.object({ page: n }),
+  stats_strip_view: z.object({ states: z.record(z.string().max(4), z.string().max(10)) }),
+  stat_tile_view: z.object({ id: s(4), state: s(10) }),
+  stat_tile_click: z.object({ id: s(4) }),
+  stat_share: z.object({ id: s(4), method: s(10) }),
+  methodology_open: z.object({ from: s(20) }),
+  ticker_view: z.object({}),
   metrics_dropped: z.object({ count: n }),
 } as const;
 

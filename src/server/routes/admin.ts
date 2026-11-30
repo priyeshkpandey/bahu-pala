@@ -8,6 +8,7 @@ import { safeEqual } from '../auth/session.ts';
 import type { Deps } from '../deps.ts';
 import { ApiError } from '../errors.ts';
 import { after } from '../util.ts';
+import { refreshPublicStats, statsHealth } from './stats.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY = 86_400_000;
@@ -235,6 +236,9 @@ export function createAdminRoutes(deps: Deps, auth: Auth): Hono<{ Variables: { a
       await deps.store.setFlag('SAMPLE_RATES', parsed.data.sample_rates);
     return c.json({ ok: true });
   });
+
+  app.get('/public-stats/health', async (c) => c.json(await statsHealth(deps)));
+  app.post('/public-stats/recompute', async (c) => c.json(await refreshPublicStats(deps)));
 
   app.post('/rollup', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { day?: string };

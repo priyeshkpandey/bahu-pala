@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Analytics } from './analytics/analytics.ts';
 import { BigQueryAnalytics } from './analytics/bigquery.ts';
 import { MemoryAnalytics } from './analytics/memory.ts';
@@ -36,6 +37,17 @@ export function createDeps(): Deps {
   const sink: EventSink =
     env.storage === 'gcp' ? new BufferedSink(new PubSubPublisher()) : new MemorySink();
   const state: Deps['state'] = {};
+  // Dev only: load the stub baseline (clearly labelled "not real data") so the stats UI can be exercised without a corpus.
+  if (env.storage === 'memory') {
+    try {
+      void store.putStatsDoc(
+        'baseline',
+        JSON.parse(readFileSync('benchmark/corpus-stats.stub.json', 'utf8')),
+      );
+    } catch {
+      // no stub file: fine
+    }
+  }
   return {
     store,
     sink,

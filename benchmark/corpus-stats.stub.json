@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-11-30T18:20:45.884Z",
+  "basis": "development stub (not real data)",
+  "stub": true,
+  "tiles": {
+    "S1": {
+      "value": {
+        "ai_pct": 30,
+        "other_pct": 18,
+        "n_ai": 150,
+        "n_other": 150
+      },
+      "n": 150,
+      "window": "stub"
+    },
+    "S2": {
+      "value": {
+        "median_pct": 60,
+        "n": 280
+      },
+      "n": 280,
+      "window": "stub"
+    },
+    "S5": {
+      "value": {
+        "median": 30,
+        "median_ai": 42,
+        "median_other": 26,
+        "hist": [90, 60, 50, 40, 25, 15, 10, 5, 3, 2]
+      },
+      "n": 300,
+      "window": "stub"
+    }
+  }
+}

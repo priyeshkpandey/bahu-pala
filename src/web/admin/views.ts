@@ -1,6 +1,6 @@
 import { clear } from '../dom.ts';
 import type { Range, ViewResponse } from './api.ts';
-import { exportCsv, getFlags, runRollup, setFlags } from './api.ts';
+import { exportCsv, getFlags, getStatsHealth, recomputeStats, runRollup, setFlags } from './api.ts';
 import { chart } from './charts.ts';
 import { renderCompare } from './compare-view.ts';
 import type { Row } from './ui.ts';
@@ -537,15 +537,50 @@ async function renderFlags(host: HTMLElement, ctx: Ctx): Promise<void> {
   );
 }
 
-const social: Renderer = (root, r) => {
+function statsHealthPanel(ctx: Ctx): HTMLElement {
+  const host = el('div', { text: 'Loading…' });
+  const paint = () =>
+    void getStatsHealth().then((h) => {
+      clear(host);
+      const btn = el('button', {
+        class: 'btn btn-sm mb-2',
+        text: 'Recompute now',
+        attrs: { type: 'button' },
+      });
+      btn.addEventListener('click', async () => {
+        const res = await recomputeStats();
+        ctx.toast(res.ok ? 'Recomputed.' : 'Recompute failed.');
+        paint();
+      });
+      host.append(
+        el('div', {
+          class: 'text-secondary small mb-2',
+          text: `Last successful compute: ${h.generated_at ?? 'never'}${h.computed_in_ms !== null ? ` (${h.computed_in_ms} ms)` : ''}. Baseline: ${h.baseline ? h.baseline.basis : 'none uploaded (tiles stay hidden until live gates pass)'}.`,
+        }),
+        btn,
+        table(
+          [
+            { key: 'tile', label: 'Tile' },
+            { key: 'state', label: 'State' },
+            { key: 'live_n', label: 'Live n', fmt: fmtInt, align: 'end' },
+            { key: 'min_sample', label: 'Gate (min n)', fmt: fmtInt, align: 'end' },
+            { key: 'since', label: 'Live since' },
+          ],
+          Object.entries(h.tiles).map(([tile, v]) => ({ tile, ...v })),
+        ),
+      );
+    });
+  paint();
+  return card('Stats health (what the home page shows, and why)', host);
+}
+
+const social: Renderer = (root, r, ctx) => {
   const exp = rows(r, 'exp');
   const d = r.derived ?? {};
   const on = exp.find((x) => x.exp === 'on');
   const off = exp.find((x) => x.exp === 'off');
   root.append(
-    note(
-      'Home-page statistics tiles, their states and the stats-health panel arrive with the public statistics feature. Until then this view shows the 90/10 holdout experiment (exp_stats).',
-    ),
+    statsHealthPanel(ctx),
     card(
       'Holdout experiment (on = sees stats strip, off = 10% holdout)',
       table(

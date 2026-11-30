@@ -4,12 +4,14 @@ import './styles/app.scss';
 import { parseGithubUrl } from '../core/parse-url.ts';
 import type { AnalyzeResult, ScanResult } from './api.ts';
 import { ApiFailure, analyze, getReport, getSnapshot, nextScanPage, startScan } from './api.ts';
+import { mountStats } from './components/stats.ts';
 import { ERROR_COPY } from './copy.ts';
 import { icon } from './dom.ts';
 import sprite from './icons/sprite.svg?raw';
 import { initTelemetry, pageStart } from './telemetry/init.ts';
 import { startWorkflow, track } from './telemetry/track.ts';
 import { renderHome, renderLoading } from './views/home.ts';
+import { renderMethodology } from './views/methodology.ts';
 import { renderPrivacy } from './views/privacy.ts';
 import { renderRepo } from './views/repo.ts';
 import { renderReport } from './views/report.ts';
@@ -45,6 +47,12 @@ function showHome(error?: { title: string; body: string }): void {
   pageStart('home');
   document.title = 'PR Risk Gate · deterministic risk reports for GitHub pull requests';
   renderHome(root, { onSubmit: (url, source) => void run(url, source) }, error);
+  // Stats load only after the input is interactive and idle; failure or the 10% holdout simply omits them.
+  const slot = document.getElementById('stats-slot');
+  const ins = document.getElementById('insights');
+  const load = () => slot && ins && void mountStats(slot, ins);
+  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 3000 });
+  else setTimeout(load, 500);
 }
 
 function showResult(result: AnalyzeResult, push: boolean): void {
@@ -122,6 +130,11 @@ async function run(url: string, source: 'input' | 'example'): Promise<void> {
 }
 
 async function route(): Promise<void> {
+  if (location.pathname === '/methodology') {
+    pageStart('methodology');
+    document.title = 'How the statistics are calculated · PR Risk Gate';
+    return renderMethodology(root);
+  }
   if (location.pathname === '/privacy') {
     pageStart('privacy');
     document.title = 'Privacy · PR Risk Gate';
@@ -150,10 +163,10 @@ initTelemetry();
 setupTheme();
 window.addEventListener('popstate', () => void route());
 document.addEventListener('click', (e) => {
-  const a = (e.target as Element | null)?.closest?.('a[href="/privacy"]');
+  const a = (e.target as Element | null)?.closest?.('a[href="/privacy"], a[href="/methodology"]');
   if (a) {
     e.preventDefault();
-    history.pushState({}, '', '/privacy');
+    history.pushState({}, '', a.getAttribute('href') ?? '/');
     void route();
   }
 });

@@ -54,7 +54,8 @@ For `GITHUB_TOKEN`, create a new fine-grained read-only token and add it with `g
 ## Known gaps
 
 - Typosquat reference lists are short (about 100 names per ecosystem).
-- Not built yet: admin dashboard, reviewer comparison, home-page statistics.
+- Home-page statistics show only after live samples pass their gates or a benchmark corpus has been uploaded (`scripts/build-benchmark-corpus.ts`).
+- Not built yet: LLM-assisted reviewer comparison.
 - Repo scans of very large repositories load slowly (GitHub takes several seconds per 50 PRs) and are capped at the 200 most recently updated open PRs.
 
 Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

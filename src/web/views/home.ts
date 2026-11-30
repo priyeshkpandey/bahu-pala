@@ -125,6 +125,7 @@ export function renderHome(
       el('p', { class: 'mt-4 text-secondary small', text: COPY.privacy }),
     ),
     el('div', { class: 'stats-slot', attrs: { id: 'stats-slot', 'aria-hidden': 'true' } }),
+    el('section', { class: 'mt-5', attrs: { id: 'insights' } }),
   );
   input.focus();
 }

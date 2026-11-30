@@ -23,6 +23,13 @@ export class MemoryStore implements Store {
     const cur = this.reports.get(id);
     if (cur && typeof cur === 'object') this.reports.set(id, { ...(cur as object), ...patch });
   }
+  private statsDocs = new Map<string, Record<string, unknown>>();
+  async getStatsDoc(id: 'current' | 'baseline') {
+    return this.statsDocs.get(id);
+  }
+  async putStatsDoc(id: 'current' | 'baseline', data: Record<string, unknown>) {
+    this.statsDocs.set(id, structuredClone(data));
+  }
   private botOverrides: Record<
     string,
     { class: 'ai_reviewer' | 'other_bot' | 'human'; product?: string }

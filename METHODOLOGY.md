@@ -77,3 +77,23 @@ For analyzed PRs that already have review comments, we compare **our findings** 
 **Privacy.** Comment text is read in memory only. What is stored: reviewer class, AI product name, author association (member, contributor, none), category, severity, file path, line, match confidence, a public comment URL for auditing, body length and a short hash. Human reviewer logins and comment text are never stored. Responses carrying comment text or diffs are never cached.
 
 **Honesty gates.** Ratios are hidden below **20 reviewed PRs** (counts always show). Calibration: admins label sampled matches, categories and findings; precision is shown with its sample size (from n = 20). "Missed" is shorthand: an unmatched finding may be our false positive, and a reviewer-only comment may be irrelevant. Config values (line window, minimum severity, gate) live in `COMPARE` in `src/server/config.ts`.
+
+## Public statistics (home page)
+
+Tiles on the home page are computed hourly from analyses made on this site. They are honest by construction: every tile shows its sample size and window, never names repositories, authors or packages, and links to the public explanation at `/methodology`.
+
+| Tile                    | Definition                                                                                               | Minimum live sample                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| S1 Test-gap rate        | Share of PRs where C2 fired, split by AI-assistance signal                                               | 30 in **each** group                            |
+| S2 Risk concentration   | Median share of per-file risk in the top 3 files (PRs with 6+ reviewable files)                          | 30                                              |
+| S3 Phantom dependencies | Count of dependencies that do not exist on their registry (count only: names would invite slopsquatting) | 5                                               |
+| S4 Secrets caught       | Count of high-confidence credential findings                                                             | 3                                               |
+| S5 Typical risk         | Median score, AI vs other medians, 10-bucket histogram                                                   | 50                                              |
+| S6 Top finding          | Check with the highest fire rate, last 7 days                                                            | 30                                              |
+| S7 Activity             | Analyses in the last 24 hours, 7-day sparkline                                                           | 10 (sparkline needs 7 days of data)             |
+| S8 Total analyzed       | Distinct analyses and distinct repositories, last 90 days                                                | 100 (below that a call to action with progress) |
+| S9 Ticker               | Last 5 analyses older than 10 minutes: language, size, band only                                         | 10 in the last 24 hours                         |
+
+Windows are 30 days unless stated. **States**: `live` (gate passed), `baseline` (the pre-launch benchmark corpus has the tile), `hidden`. A tile never blends baseline and live numbers and never shows a zero. **Hysteresis**: once live, a tile stays live until its sample drops below 70% of its minimum.
+
+**Exclusions**: admin, smoke and seed traffic (`synthetic`), failed analyses, cache hits and repeat views (one count per PR version), dependency-bot PRs, repository scans (triage), and more than 5 reports per day from one client (in-memory salted hash, never stored). **Benchmark corpus**: a fixed list of public PRs analyzed once with the same engine (`scripts/build-benchmark-corpus.ts`), published as aggregates only, always labelled "benchmark of N public PRs (month year)". **Holdout**: 10% of visitors (by a hash of the anonymous visitor id) see no statistics so the effect on usage can be measured. These numbers describe PRs analyzed by this tool; they are not a representative survey.

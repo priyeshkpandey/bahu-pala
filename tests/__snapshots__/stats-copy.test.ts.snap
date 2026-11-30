@@ -1,0 +1,18 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`stat tile copy templates (snapshot) > renders every template from sample values 1`] = `
+{
+  "S1": "[[34.2%]] of AI-assisted PRs change code with no test changes (vs 20.5% of others)",
+  "S2": "In the median PR, 3 files hold [[62%]] of the risk",
+  "S3": "[[37]] dependencies that do not exist on npm, PyPI or crates.io were proposed in PRs we scanned",
+  "S4": "[[1.2k+]] leaked credentials flagged before review",
+  "S5": "Median risk score [[31]] · AI-assisted 44 · others 27",
+  "S5_noSplit": "Median risk score [[31]]",
+  "S6": "Top finding this week: source changes with no tests ([[30%]] of PRs)",
+  "S7": "[[212]] PRs analyzed today · last one 4 min ago",
+  "S8": "[[1.2k+]] PRs across 311 repos",
+  "cta0": "Be one of the first 100: analyze a PR",
+  "cta37": "Be one of the first 100: analyze a PR (37 / 100 so far)",
+  "ticker": "A large python PR just scored High risk",
+}
+`;

@@ -29,6 +29,12 @@ export class FirestoreStore implements Store {
       .doc(id)
       .set(patch as FirebaseFirestore.DocumentData, { merge: true });
   }
+  async getStatsDoc(id: 'current' | 'baseline') {
+    return (await this.db.collection('publicStats').doc(id).get()).data();
+  }
+  async putStatsDoc(id: 'current' | 'baseline', data: Record<string, unknown>) {
+    await this.db.collection('publicStats').doc(id).set(data);
+  }
   async getBotOverrides() {
     const d = (await this.db.collection('botRegistry').doc('overrides').get()).data() ?? {};
     return d as Record<string, { class: 'ai_reviewer' | 'other_bot' | 'human'; product?: string }>;

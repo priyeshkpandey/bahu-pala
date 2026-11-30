@@ -84,3 +84,18 @@ export const putLabel = (item_id: string, label_type: string, value: string) =>
   send('/api/admin/compare/label', { item_id, label_type, value });
 export const classifyBot = (login: string, cls: 'ai_reviewer' | 'other_bot', product?: string) =>
   send('/api/admin/compare/bot-class', { login, class: cls, product });
+
+export interface StatsHealth {
+  generated_at: string | null;
+  computed_in_ms: number | null;
+  baseline: { basis: string; tiles: string[] } | null;
+  tiles: Record<
+    string,
+    { state: string; live_n: number; min_sample: number; since: string | null }
+  >;
+}
+export const getStatsHealth = async () =>
+  (await (
+    await fetch('/api/admin/public-stats/health', { credentials: 'same-origin' })
+  ).json()) as StatsHealth;
+export const recomputeStats = () => send('/api/admin/public-stats/recompute', {});

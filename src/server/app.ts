@@ -17,6 +17,7 @@ import { analyzeUrl, loadReport } from './routes/analyze.ts';
 import { maybeCompare } from './routes/compare.ts';
 import type { ScanInfo } from './routes/repo.ts';
 import { getSnapshot, nextPage, scanSuccessProps, startScan } from './routes/repo.ts';
+import { getPublicStats, refreshPublicStats } from './routes/stats.ts';
 import { after } from './util.ts';
 
 const WEB_DIR = 'dist/web';
@@ -68,6 +69,19 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
   const general = new TokenBucketLimiter(120, 60_000, deps.now);
   const analyses = new TokenBucketLimiter(30, 600_000, deps.now);
   const scans = new TokenBucketLimiter(6, 600_000, deps.now);
+  // Anti-gaming: one client (ip-hash, memory only) contributes at most 5 reports/day to public aggregates.
+  const dailyStats = new Map<string, { day: string; n: number }>();
+  const withinStatsCap = (key: string): boolean => {
+    const day = new Date(deps.now()).toISOString().slice(0, 10);
+    const cur = dailyStats.get(key);
+    if (!cur || cur.day !== day) {
+      if (dailyStats.size > 50_000) dailyStats.clear();
+      dailyStats.set(key, { day, n: 1 });
+      return true;
+    }
+    cur.n++;
+    return cur.n <= 5;
+  };
   const who = (c: Context) => ipHash(clientIp(c), deps.now(), env.ipHashPepper);
 
   app.use('*', async (c, next) => {
@@ -123,6 +137,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
       const body: unknown = await c.req.json().catch(() => ({}));
       const trace: AnalyzeTrace = {};
       const result = await analyzeUrl(deps, body, col, trace);
+      const withinCap = result.cached ? true : withinStatsCap(who(c));
       const response = c.json(result);
       // Metrics are emitted after the response is built (never on the user's critical path).
       after(() => {
@@ -149,7 +164,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
           void maybeCompare(deps, trace.stored, trace.meta, trace.commentCount ?? 0).catch(
             () => {},
           );
-        m.emit('analyze_success', analyzeSuccessProps(result.report, result.cached), {
+        m.emit('analyze_success', analyzeSuccessProps(result.report, result.cached, withinCap), {
           report_id: result.id,
           synthetic,
         });
@@ -252,6 +267,11 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
     }
   }
 
+  app.get('/api/public-stats', async (c) => {
+    c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    return c.json(await getPublicStats(deps));
+  });
+
   app.get('/api/report/:id', async (c) => c.json(await loadReport(deps, c.req.param('id'))));
 
   // Admin/internal surfaces are invisible: anything not explicitly authorized is a plain 404.
@@ -272,6 +292,11 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
     await runRollup(deps, day);
     await runRollup(deps, today);
     return c.json({ ok: true, days: [day, today] });
+  });
+  app.post('/internal/public-stats', async (c) => {
+    const token = c.req.header('authorization')?.replace(/^Bearer /i, '') ?? '';
+    if (!token || !(await oidc(token))) return c.notFound();
+    return c.json(await refreshPublicStats(deps));
   });
   app.all('/internal/*', (c) => c.notFound());
 

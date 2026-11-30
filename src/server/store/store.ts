@@ -40,6 +40,9 @@ export interface Store {
   /** Shallow-merges derived fields (e.g. `comparison`) into a stored report. */
   mergeReport(id: string, patch: Record<string, unknown>): Promise<void>;
   /** Admin classifications of unknown bots (`botRegistry/overrides`): login(lowercase) -> class. */
+  /** `publicStats/current` and `publicStats/baseline` documents (counts only; no names). */
+  getStatsDoc(id: 'current' | 'baseline'): Promise<Record<string, unknown> | undefined>;
+  putStatsDoc(id: 'current' | 'baseline', data: Record<string, unknown>): Promise<void>;
   getBotOverrides(): Promise<
     Record<string, { class: 'ai_reviewer' | 'other_bot' | 'human'; product?: string }>
   >;
