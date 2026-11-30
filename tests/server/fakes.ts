@@ -4,6 +4,8 @@ import { createApp } from '../../src/server/app.ts';
 import type { Deps } from '../../src/server/deps.ts';
 import { createGithubClient } from '../../src/server/integrations/github.ts';
 import { createRegistryClient } from '../../src/server/integrations/registries.ts';
+import { MetricsService } from '../../src/server/metrics/service.ts';
+import type { EventSink } from '../../src/server/metrics/sink.ts';
 import { MemorySink } from '../../src/server/metrics/sink-memory.ts';
 import { MemoryStore } from '../../src/server/store/memory.ts';
 
@@ -80,11 +82,22 @@ export function serveFixture(
   net.github.set(`${base}/commits?per_page=100`, () => json(fixture(`${name}.commits`)));
 }
 
-export function makeDeps(net: FakeNet, clock = { t: Date.parse('2026-11-30T12:00:00Z') }) {
+export function makeDeps(
+  net: FakeNet,
+  clock = { t: Date.parse('2026-11-30T12:00:00Z') },
+  sinkOverride?: EventSink,
+) {
   const store = new MemoryStore();
+  const sink = sinkOverride ?? new MemorySink();
   const deps: Deps = {
     store,
-    sink: new MemorySink(),
+    sink,
+    metrics: new MetricsService(sink, store, {
+      enabledDefault: true,
+      now: () => clock.t,
+      smokeSecret: 'smoke',
+    }),
+    state: {},
     analytics: new MemoryAnalytics(),
     github: createGithubClient({ token: 'test-token', store, fetchImpl: net.fetch }),
     registry: createRegistryClient({ store, fetchImpl: net.fetch, now: () => clock.t }),

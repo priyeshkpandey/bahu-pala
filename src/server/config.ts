@@ -12,6 +12,7 @@ export const env = {
   storage: (process.env.STORAGE ?? 'memory') as 'memory' | 'gcp',
   githubToken: process.env.GITHUB_TOKEN || undefined,
   ipHashPepper: process.env.IP_HASH_PEPPER ?? 'dev-only-pepper',
+  smokeSecret: process.env.SMOKE_SECRET || undefined,
   metricsEnabled: (process.env.METRICS_ENABLED ?? 'true') !== 'false',
 };
 

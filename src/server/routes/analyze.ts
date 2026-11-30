@@ -7,6 +7,7 @@ import type { PrInput, Report } from '../../core/types.ts';
 import { ENGINE_VERSION } from '../config.ts';
 import type { Deps } from '../deps.ts';
 import { ApiError } from '../errors.ts';
+import type { Collector } from '../metrics/collector.ts';
 
 const BodySchema = z.object({ url: z.string().max(300) });
 
@@ -52,7 +53,19 @@ function toResponse(s: StoredReport, cached: boolean, stale = false): AnalyzeRes
   };
 }
 
-export async function analyzeUrl(deps: Deps, rawUrl: unknown): Promise<AnalyzeResponse> {
+export async function analyzeUrl(
+  deps: Deps,
+  rawUrl: unknown,
+  obs?: Collector,
+): Promise<AnalyzeResponse> {
+  const timed = async <T>(stage: string, fn: () => Promise<T> | T): Promise<T> => {
+    const t0 = performance.now();
+    try {
+      return await fn();
+    } finally {
+      obs?.stage(stage, performance.now() - t0);
+    }
+  };
   const body = BodySchema.safeParse(rawUrl);
   if (!body.success) throw new ApiError('INVALID_URL', 'Paste a GitHub pull request URL.');
   const parsed = parseGithubUrl(body.data.url);
@@ -62,7 +75,7 @@ export async function analyzeUrl(deps: Deps, rawUrl: unknown): Promise<AnalyzeRe
 
   let pull: Awaited<ReturnType<Deps['github']['getPull']>>;
   try {
-    pull = await deps.github.getPull(ref);
+    pull = await timed('github_pull_ms', () => deps.github.getPull(ref));
   } catch (e) {
     // Rate limited upstream: serve the last stored report for this PR if there is one.
     if (e instanceof ApiError && e.code === 'GITHUB_RATE_LIMITED') {
@@ -85,13 +98,14 @@ export async function analyzeUrl(deps: Deps, rawUrl: unknown): Promise<AnalyzeRe
     if (stored) return toResponse(stored, true);
   }
 
-  const [{ files, partial }, commits] = await Promise.all([
-    deps.github.getFiles(ref, pull.changedFiles),
-    deps.github.getCommits(ref),
-  ]);
+  const [{ files, partial }, commits] = await timed('github_files_ms', () =>
+    Promise.all([deps.github.getFiles(ref, pull.changedFiles), deps.github.getCommits(ref)]),
+  );
   const input: PrInput = { meta: pull.meta, body: pull.body, files, commits, partial };
-  const registry = await deps.registry.lookup(extractDependencies(input));
-  const report = analyzePr(input, { registry, now: deps.now() });
+  const registry = await timed('registry_ms', () =>
+    deps.registry.lookup(extractDependencies(input)),
+  );
+  const report = await timed('scan_ms', () => analyzePr(input, { registry, now: deps.now() }));
 
   const stored: StoredReport = {
     id: nanoid(10),
@@ -106,11 +120,13 @@ export async function analyzeUrl(deps: Deps, rawUrl: unknown): Promise<AnalyzeRe
     band: report.band,
     report,
   };
-  await deps.store.putReport(stored.id, stored);
-  await Promise.all([
-    deps.store.putReportKey(key, stored.id),
-    deps.store.putReportKey(latestKey, stored.id),
-  ]).catch(() => {});
+  await timed('persist_ms', async () => {
+    await deps.store.putReport(stored.id, stored);
+    await Promise.all([
+      deps.store.putReportKey(key, stored.id),
+      deps.store.putReportKey(latestKey, stored.id),
+    ]).catch(() => {});
+  });
   return toResponse(stored, false);
 }
 

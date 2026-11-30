@@ -6,10 +6,23 @@ import { Hono } from 'hono';
 import { env } from './config.ts';
 import type { Deps } from './deps.ts';
 import { ApiError } from './errors.ts';
+import { analyzeSuccessProps, Collector } from './metrics/collector.ts';
 import { ipHash, TokenBucketLimiter } from './ratelimit.ts';
 import { analyzeUrl, loadReport } from './routes/analyze.ts';
 
 const WEB_DIR = 'dist/web';
+const MAX_EV_BYTES = 32 * 1024;
+
+/** Runs after the current handler returns; failures are swallowed. */
+function after(fn: () => void): void {
+  setImmediate(() => {
+    try {
+      fn();
+    } catch {
+      // metrics must never throw
+    }
+  });
+}
 
 /**
  * Client IP: the right-most X-Forwarded-For entry (appended by Google's front end on Cloud Run).
@@ -64,15 +77,80 @@ export function createApp(deps: Deps): Hono {
   app.get('/healthz', (c) => c.json({ ok: true }));
 
   app.post('/api/analyze', async (c) => {
+    const synthetic = deps.metrics.isSynthetic(c.req.raw.headers);
     const r = analyses.take(who(c));
-    if (!r.ok)
+    if (!r.ok) {
+      after(() => deps.metrics.emit('rate_limited', { scope: 'analyze' }, { synthetic }));
       throw new ApiError(
         'RATE_LIMITED',
         'Analysis limit reached. Try again in a few minutes.',
         r.retryAfterSec,
       );
-    const body: unknown = await c.req.json().catch(() => ({}));
-    return c.json(await analyzeUrl(deps, body));
+    }
+    const col = new Collector();
+    try {
+      const body: unknown = await c.req.json().catch(() => ({}));
+      const result = await analyzeUrl(deps, body, col);
+      const response = c.json(result);
+      // Metrics are emitted after the response is built (never on the user's critical path).
+      after(() => {
+        const m = deps.metrics;
+        m.emit(
+          'api_analyze',
+          {
+            ...col.stages,
+            total_ms: col.totalMs(),
+            cache_hit: result.cached,
+            stale: result.stale ?? false,
+            github_rate_remaining: deps.state.githubRemaining ?? null,
+            files: result.report.stats.files,
+            partial: result.report.partial,
+            checks_fired: result.report.checksFired,
+          },
+          { report_id: result.id, synthetic },
+        );
+        m.emit('analyze_success', analyzeSuccessProps(result.report, result.cached), {
+          report_id: result.id,
+          synthetic,
+        });
+      });
+      return response;
+    } catch (e) {
+      after(() => {
+        const code = e instanceof ApiError ? e.code : 'UPSTREAM_ERROR';
+        deps.metrics.emit(
+          'analyze_error',
+          {
+            error_code: code,
+            http_status: e instanceof ApiError ? e.status : 500,
+            stage: Object.keys(col.stages).at(-1) ?? 'validate',
+            total_ms: col.totalMs(),
+          },
+          { synthetic },
+        );
+      });
+      throw e;
+    }
+  });
+
+  // Telemetry ingest: cheap validation, 204 immediately; rows go to the in-process buffer (no I/O here).
+  app.post('/api/ev', async (c) => {
+    const declared = Number(c.req.header('content-length') ?? 0);
+    if (declared > MAX_EV_BYTES) throw new ApiError('INVALID_EVENTS', 'Payload too large.');
+    const text = await c.req.text();
+    if (text.length > MAX_EV_BYTES) throw new ApiError('INVALID_EVENTS', 'Payload too large.');
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new ApiError('INVALID_EVENTS', 'Invalid JSON.');
+    }
+    const status = deps.metrics.ingest(body, {
+      ua: c.req.header('user-agent'),
+      synthetic: deps.metrics.isSynthetic(c.req.raw.headers),
+    });
+    if (status === 400) throw new ApiError('INVALID_EVENTS', 'Invalid event batch.');
+    return c.body(null, 204);
   });
 
   app.get('/api/report/:id', async (c) => c.json(await loadReport(deps, c.req.param('id'))));

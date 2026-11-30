@@ -6,7 +6,8 @@ import { ApiFailure, analyze, getReport } from './api.ts';
 import { ERROR_COPY } from './copy.ts';
 import { icon } from './dom.ts';
 import sprite from './icons/sprite.svg?raw';
-import { track } from './telemetry/track.ts';
+import { initTelemetry, pageStart } from './telemetry/init.ts';
+import { startWorkflow, track } from './telemetry/track.ts';
 import { renderHome, renderLoading } from './views/home.ts';
 import { renderReport } from './views/report.ts';
 
@@ -38,11 +39,13 @@ const errorView = (code: string) =>
   ERROR_COPY[code] ?? ERROR_COPY.UPSTREAM_ERROR ?? { title: 'Error', body: 'Please try again.' };
 
 function showHome(error?: { title: string; body: string }): void {
+  pageStart('home');
   document.title = 'PR Risk Gate · deterministic risk reports for GitHub pull requests';
   renderHome(root, { onSubmit: (url, source) => void run(url, source) }, error);
 }
 
 function showResult(result: AnalyzeResult, push: boolean): void {
+  pageStart('report');
   document.title = `${result.report.band} risk (${result.report.score}) · ${result.pr.owner}/${result.pr.repo}#${result.pr.number}`;
   if (push) history.pushState({}, '', `/r/${result.id}`);
   renderReport(root, result, () => {
@@ -54,6 +57,7 @@ function showResult(result: AnalyzeResult, push: boolean): void {
 
 async function run(url: string, source: 'input' | 'example'): Promise<void> {
   const t0 = performance.now();
+  startWorkflow();
   track('analyze_submit', { source });
   renderLoading(root, url);
   try {
@@ -82,6 +86,7 @@ async function route(): Promise<void> {
   }
 }
 
+initTelemetry();
 setupTheme();
 window.addEventListener('popstate', () => void route());
 document.getElementById('brand')?.addEventListener('click', (e) => {

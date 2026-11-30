@@ -11,3 +11,9 @@ declare module '*.svg?raw' {
   const s: string;
   export default s;
 }
+interface ImportMetaEnv {
+  readonly VITE_APP_VERSION?: string;
+}
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}

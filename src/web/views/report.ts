@@ -193,7 +193,7 @@ function actions(result: AnalyzeResult, report: Report, ghUrl: string, permalink
       {
         class: 'btn',
         attrs: { href: ghUrl, target: '_blank', rel: 'noopener noreferrer' },
-        on: { click: () => track('open_github') },
+        on: { click: () => track('open_on_github') },
       },
       icon('external-link', 'me-1'),
       'Open on GitHub',
@@ -475,7 +475,7 @@ function feedbackCard(reportId: string): HTMLElement {
   const tags = new Set<string>();
   const thanks = el('span', { class: 'text-secondary small ms-2' });
   const send = (vote: 'up' | 'down') => {
-    track('feedback', { report_id: reportId, vote, tags: [...tags] });
+    track('feedback_useful', { report_id: reportId, vote, tags: [...tags] });
     thanks.textContent = 'Thanks, feedback noted.';
     toast('Thanks for the feedback.');
   };

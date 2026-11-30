@@ -80,7 +80,7 @@ export function renderHome(
             on: {
               click: (e) => {
                 e.preventDefault();
-                track('example_click', { index: i });
+                track('example_pr_click', { index: i });
                 h.onSubmit(ex.url, 'example');
               },
             },
