@@ -16,7 +16,7 @@ gcloud config set project bahu-pala
 infra/bootstrap.sh
 ```
 
-Defaults (override via env): `PROJECT=bahu-pala REGION=us-central1 DATASET=bahu_pala GITHUB_REPO=priyeshkpandey/bahu-pala BILLING_ALERT_EMAIL=… BUDGET_USD=10`.
+Defaults (override via env): `PROJECT=bahu-pala REGION=us-central1 DATASET=bahu_pala GITHUB_REPO=priyeshkpandey/bahu-pala BILLING_ALERT_EMAIL=… BUDGET_USD=10 BUDGET_INR=900`.
 
 ## Secrets (values are never in the repo or chat)
 

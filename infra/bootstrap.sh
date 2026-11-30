@@ -11,7 +11,8 @@ DATASET="${DATASET:-bahu_pala}"            # BigQuery forbids hyphens
 APP="${APP:-bahu-pala}"
 GITHUB_REPO="${GITHUB_REPO:-priyeshkpandey/bahu-pala}"   # for Workload Identity Federation
 BILLING_ALERT_EMAIL="${BILLING_ALERT_EMAIL:-priyeshkpandey@knowyoursf.com}"
-BUDGET_USD="${BUDGET_USD:-10}"
+BUDGET_USD="${BUDGET_USD:-10}"       # used when the billing account currency is USD
+BUDGET_INR="${BUDGET_INR:-900}"       # ~US$10; used when the billing account currency is INR
 SERVICE="${SERVICE:-$APP}"                  # Cloud Run service name (deployed in Phase 7)
 BQ_LOCATION="${BQ_LOCATION:-US}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -155,10 +156,18 @@ else
   echo "   Cloud Run service '$SERVICE' not deployed yet; re-run this script after the first deploy."
 fi
 
-log "Billing budget alert (\$${BUDGET_USD})"
+log "Billing budget alert"
 BILLING_ACCOUNT="$(gcloud billing projects describe "$PROJECT" --format='value(billingAccountName)' | sed 's#billingAccounts/##')"
+CURRENCY="$(gcloud billing accounts describe "$BILLING_ACCOUNT" --format='value(currencyCode)' 2>/dev/null || true)"
+case "$CURRENCY" in
+  USD) BUDGET_AMOUNT="${BUDGET_USD}USD" ;;
+  INR) BUDGET_AMOUNT="${BUDGET_INR}INR" ;;
+  *) BUDGET_AMOUNT="${BUDGET_AMOUNT:-}" ;;   # set BUDGET_AMOUNT like 10EUR for other currencies
+esac
 if [ -z "$BILLING_ACCOUNT" ]; then
   echo "   !! No billing account attached to $PROJECT; attach one, then re-run." >&2
+elif [ -z "$BUDGET_AMOUNT" ]; then
+  echo "   !! Billing currency '$CURRENCY' unsupported by default; re-run with BUDGET_AMOUNT=<n><CUR>." >&2
 else
   if gcloud billing budgets list --billing-account="$BILLING_ACCOUNT" --format=json | grep -q "\"${APP}-budget\""; then
     echo "   budget exists"
@@ -168,7 +177,7 @@ else
     [ -n "$CHANNEL" ] || CHANNEL="$(gcloud beta monitoring channels create --display-name="${APP}-billing-email" \
         --type=email --channel-labels="email_address=${BILLING_ALERT_EMAIL}" --format='value(name)')"
     gcloud billing budgets create --billing-account="$BILLING_ACCOUNT" --display-name="${APP}-budget" \
-      --budget-amount="${BUDGET_USD}USD" --filter-projects="projects/${PROJECT_NUMBER}" \
+      --budget-amount="$BUDGET_AMOUNT" --filter-projects="projects/${PROJECT_NUMBER}" \
       --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0 \
       --notifications-rule-monitoring-notification-channels="$CHANNEL"
   fi
