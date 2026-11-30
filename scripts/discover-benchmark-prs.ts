@@ -16,7 +16,9 @@ const get = async (path: string, q: Record<string, string> = {}, attempt = 0): P
   const r = await fetch(`https://api.github.com${path}?${new URLSearchParams(q)}`, { headers: H });
   if (r.status === 403 && attempt < 3) {
     // Search is limited to 30 requests/minute and has secondary limits: wait and retry.
-    await new Promise((res) => setTimeout(res, (Number(r.headers.get('retry-after')) || 65) * 1000));
+    await new Promise((res) =>
+      setTimeout(res, (Number(r.headers.get('retry-after')) || 65) * 1000),
+    );
     return get(path, q, attempt + 1);
   }
   if (!r.ok) throw new Error(`${path} ${r.status} ${(await r.text()).slice(0, 200)}`);
