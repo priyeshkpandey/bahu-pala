@@ -103,7 +103,7 @@ exists gcloud artifacts repositories describe "$APP" --location="$REGION" \
 
 log "Secret Manager shells (empty; owner adds values)"
 for s in GITHUB_TOKEN ANTHROPIC_API_KEY FIREWORKS_API_KEY GITHUB_OAUTH_CLIENT_ID GITHUB_OAUTH_CLIENT_SECRET \
-         SESSION_SECRET IP_HASH_PEPPER ADMIN_GITHUB_LOGINS; do
+         SESSION_SECRET IP_HASH_PEPPER ADMIN_GITHUB_LOGINS SMOKE_SECRET; do
   exists gcloud secrets describe "$s" || gcloud secrets create "$s" --replication-policy=automatic
   gcloud secrets add-iam-policy-binding "$s" --member="serviceAccount:${RUN_SA}" \
     --role=roles/secretmanager.secretAccessor >/dev/null

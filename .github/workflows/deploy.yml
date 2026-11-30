@@ -1,0 +1,66 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time; a newer push supersedes an in-flight older one only after it finishes.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # Workload Identity Federation: no long-lived keys
+
+env:
+  PROJECT: bahu-pala
+  REGION: us-central1
+  SERVICE: bahu-pala
+  IMAGE: us-central1-docker.pkg.dev/bahu-pala/bahu-pala/app
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run size-check
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/483617964734/locations/global/workloadIdentityPools/github/providers/github-oidc
+          service_account: bahu-pala-deploy@bahu-pala.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Build and push image
+        run: |
+          gcloud auth configure-docker ${REGION}-docker.pkg.dev --quiet
+          docker build -t ${IMAGE}:${GITHUB_SHA} -t ${IMAGE}:latest .
+          docker push ${IMAGE}:${GITHUB_SHA}
+          docker push ${IMAGE}:latest
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy ${SERVICE} \
+            --project ${PROJECT} --region ${REGION} \
+            --image ${IMAGE}:${GITHUB_SHA} \
+            --service-account bahu-pala-run@${PROJECT}.iam.gserviceaccount.com \
+            --allow-unauthenticated \
+            --min-instances 0 --max-instances 3 --concurrency 80 \
+            --cpu 1 --memory 512Mi --no-cpu-throttling --cpu-boost \
+            --set-env-vars STORAGE=gcp,METRICS_ENABLED=true,GOOGLE_CLOUD_PROJECT=${PROJECT} \
+            --set-secrets GITHUB_TOKEN=GITHUB_TOKEN:latest,SESSION_SECRET=SESSION_SECRET:latest,IP_HASH_PEPPER=IP_HASH_PEPPER:latest,SMOKE_SECRET=SMOKE_SECRET:latest
+      - name: Show URL
+        run: gcloud run services describe ${SERVICE} --project ${PROJECT} --region ${REGION} --format='value(status.url)'

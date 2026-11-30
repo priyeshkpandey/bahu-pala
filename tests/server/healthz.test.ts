@@ -18,3 +18,25 @@ describe('app', () => {
     expect((await res.json()).error.code).toBe('NOT_FOUND');
   });
 });
+
+describe('hardening', () => {
+  const app = createApp(createDeps());
+
+  it('sets CSP, HSTS and friends on every response', async () => {
+    const res = await app.request('/healthz');
+    expect(res.headers.get('content-security-policy')).toContain("script-src 'self'");
+    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(res.headers.get('strict-transport-security')).toContain('max-age=');
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+  });
+
+  it.each(['/admin', '/admin/x', '/internal/rollup', '/api/admin/overview'])(
+    'returns plain 404 for %s',
+    async (path) => {
+      const res = await app.request(path, {
+        method: path.startsWith('/internal') ? 'POST' : 'GET',
+      });
+      expect(res.status).toBe(404);
+    },
+  );
+});

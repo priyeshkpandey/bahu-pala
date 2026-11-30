@@ -12,7 +12,7 @@ for s in events-to-bq review-items-to-bq; do gcloud pubsub subscriptions delete 
 for t in events events-dlq review-items review-items-dlq; do gcloud pubsub topics delete "$t" --quiet; done
 bq --project_id="$PROJECT" rm -r -f -d "${PROJECT}:${DATASET}"
 gcloud artifacts repositories delete "$APP" --location="$REGION" --quiet
-for s in GITHUB_TOKEN ANTHROPIC_API_KEY FIREWORKS_API_KEY GITHUB_OAUTH_CLIENT_ID GITHUB_OAUTH_CLIENT_SECRET SESSION_SECRET IP_HASH_PEPPER ADMIN_GITHUB_LOGINS; do
+for s in GITHUB_TOKEN ANTHROPIC_API_KEY FIREWORKS_API_KEY GITHUB_OAUTH_CLIENT_ID GITHUB_OAUTH_CLIENT_SECRET SESSION_SECRET IP_HASH_PEPPER ADMIN_GITHUB_LOGINS SMOKE_SECRET; do
   gcloud secrets delete "$s" --quiet
 done
 gcloud iam workload-identity-pools delete github --location=global --quiet

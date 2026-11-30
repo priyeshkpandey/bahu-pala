@@ -15,7 +15,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   const node = document.createElement(tag);
   if (props.class) node.className = props.class;
   if (props.text !== undefined) node.textContent = props.text;
-  for (const [k, v] of Object.entries(props.attrs ?? {})) node.setAttribute(k, v);
+  for (const [k, v] of Object.entries(props.attrs ?? {})) {
+    // CSP forbids inline style attributes; CSSOM assignment is allowed.
+    if (k === 'style') node.style.cssText = v;
+    else node.setAttribute(k, v);
+  }
   for (const [k, fn] of Object.entries(props.on ?? {})) node.addEventListener(k, fn);
   for (const c of children) {
     if (c === null || c === false || c === undefined) continue;

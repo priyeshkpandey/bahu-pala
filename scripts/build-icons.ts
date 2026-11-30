@@ -36,6 +36,6 @@ const symbols = ICONS.map((name) => {
     .trim();
   return `<symbol id="i-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${inner}</symbol>`;
 });
-const sprite = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">${symbols.join('')}</svg>\n`;
+const sprite = `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" focusable="false" aria-hidden="true">${symbols.join('')}</svg>\n`;
 writeFileSync('src/web/icons/sprite.svg', sprite);
 console.log(`sprite.svg: ${ICONS.length} icons, ${sprite.length} bytes`);

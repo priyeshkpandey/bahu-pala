@@ -9,6 +9,7 @@ import sprite from './icons/sprite.svg?raw';
 import { initTelemetry, pageStart } from './telemetry/init.ts';
 import { startWorkflow, track } from './telemetry/track.ts';
 import { renderHome, renderLoading } from './views/home.ts';
+import { renderPrivacy } from './views/privacy.ts';
 import { renderReport } from './views/report.ts';
 
 const root = document.getElementById('app') as HTMLElement;
@@ -76,6 +77,11 @@ async function run(url: string, source: 'input' | 'example'): Promise<void> {
 }
 
 async function route(): Promise<void> {
+  if (location.pathname === '/privacy') {
+    pageStart('privacy');
+    document.title = 'Privacy · PR Risk Gate';
+    return renderPrivacy(root);
+  }
   const m = /^\/r\/([A-Za-z0-9_-]{6,32})\/?$/.exec(location.pathname);
   if (!m?.[1]) return showHome();
   renderLoading(root, 'Loading saved report…');
@@ -89,6 +95,14 @@ async function route(): Promise<void> {
 initTelemetry();
 setupTheme();
 window.addEventListener('popstate', () => void route());
+document.addEventListener('click', (e) => {
+  const a = (e.target as Element | null)?.closest?.('a[href="/privacy"]');
+  if (a) {
+    e.preventDefault();
+    history.pushState({}, '', '/privacy');
+    void route();
+  }
+});
 document.getElementById('brand')?.addEventListener('click', (e) => {
   e.preventDefault();
   history.pushState({}, '', '/');

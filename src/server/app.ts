@@ -12,6 +12,18 @@ import { analyzeUrl, loadReport } from './routes/analyze.ts';
 
 const WEB_DIR = 'dist/web';
 const MAX_EV_BYTES = 32 * 1024;
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data: https://avatars.githubusercontent.com",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join('; ');
 
 /** Runs after the current handler returns; failures are swallowed. */
 function after(fn: () => void): void {
@@ -47,12 +59,18 @@ export function createApp(deps: Deps): Hono {
   const analyses = new TokenBucketLimiter(30, 600_000, deps.now);
   const who = (c: Context) => ipHash(clientIp(c), deps.now(), env.ipHashPepper);
 
-  // Security headers skeleton; full CSP is finalized in Phase 7.
   app.use('*', async (c, next) => {
     await next();
+    c.header('Content-Security-Policy', CSP);
+    c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     c.header('X-Frame-Options', 'DENY');
+    c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    // Hashed build assets are immutable; HTML and API responses are never cached by shared caches.
+    if (c.req.path.startsWith('/assets/'))
+      c.header('Cache-Control', 'public, max-age=31536000, immutable');
+    else if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-cache');
   });
 
   app.use('/api/*', async (c, next) => {
@@ -154,6 +172,12 @@ export function createApp(deps: Deps): Hono {
   });
 
   app.get('/api/report/:id', async (c) => c.json(await loadReport(deps, c.req.param('id'))));
+
+  // Admin/internal surfaces are invisible until built (Phase 5), and to non-admins afterwards: plain 404.
+  app.all('/admin', (c) => c.notFound());
+  app.all('/admin/*', (c) => c.notFound());
+  app.all('/internal/*', (c) => c.notFound());
+  app.all('/api/admin/*', (c) => c.notFound());
 
   app.all('/api/*', (c) =>
     c.json({ error: { code: 'NOT_FOUND', message: 'Unknown API route' } }, 404),
