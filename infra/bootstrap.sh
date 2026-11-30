@@ -160,7 +160,7 @@ BILLING_ACCOUNT="$(gcloud billing projects describe "$PROJECT" --format='value(b
 if [ -z "$BILLING_ACCOUNT" ]; then
   echo "   !! No billing account attached to $PROJECT; attach one, then re-run." >&2
 else
-  if gcloud billing budgets list --billing-account="$BILLING_ACCOUNT" --format='value(displayName)' | grep -qx "${APP}-budget"; then
+  if gcloud billing budgets list --billing-account="$BILLING_ACCOUNT" --format=json | grep -q "\"${APP}-budget\""; then
     echo "   budget exists"
   else
     # Email notifications need a Monitoring notification channel.
@@ -170,8 +170,7 @@ else
     gcloud billing budgets create --billing-account="$BILLING_ACCOUNT" --display-name="${APP}-budget" \
       --budget-amount="${BUDGET_USD}USD" --filter-projects="projects/${PROJECT_NUMBER}" \
       --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0 \
-      --notifications-rule-monitoring-notification-channels="$CHANNEL" \
-      --notifications-rule-disable-default-iam-recipients=false
+      --notifications-rule-monitoring-notification-channels="$CHANNEL"
   fi
 fi
 
