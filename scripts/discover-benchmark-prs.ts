@@ -37,9 +37,18 @@ const AI_QUERIES = [
 const TARGET = 150;
 const PER_REPO = 4;
 
+import { existsSync, readFileSync } from 'node:fs';
+
+const cached = existsSync('benchmark/.ai-cache.json')
+  ? (JSON.parse(readFileSync('benchmark/.ai-cache.json', 'utf8')) as Array<{
+      url: string;
+      repo: string;
+      merged: string;
+    }>)
+  : null;
 const ai: Array<{ url: string; repo: string; merged: string }> = [];
 const perRepo = new Map<string, number>();
-for (const q of AI_QUERIES) {
+for (const q of cached ? [] : AI_QUERIES) {
   for (let page = 1; page <= 3 && ai.length < TARGET; page++) {
     const res = await get('/search/issues', {
       q,
@@ -53,11 +62,11 @@ for (const q of AI_QUERIES) {
       perRepo.set(repo, (perRepo.get(repo) ?? 0) + 1);
       ai.push({ url: it.html_url, repo, merged: it.closed_at });
     }
-    await sleep(2200); // search API: 30 requests/minute
+    await sleep(4500); // search API: 30 requests/minute
   }
 }
-const good: typeof ai = [];
-for (const a of ai) {
+const good: typeof ai = cached ? [...cached] : [];
+for (const a of cached ? [] : ai) {
   if (good.length >= TARGET) break;
   const [owner, repo] = a.repo.split('/');
   const n = a.url.split('/').pop();
@@ -73,34 +82,41 @@ for (const a of ai) {
   } catch {}
 }
 
+console.log(`ai candidates validated: ${good.length}`);
+console.log(`ai candidates validated: ${good.length}`);
+writeFileSync('benchmark/.ai-cache.json', JSON.stringify(good));
 const repos = [...new Set(good.map((a) => a.repo))];
 const other: Array<{ url: string; repo: string }> = [];
-const want = Math.ceil(good.length / Math.max(repos.length, 1));
+const want = 5; // up to 5 matched non-AI PRs per repo until the AI count is matched
+const AI_HINT =
+  /generated with|co-authored-by:.*(claude|copilot|codex|gemini|cursor)|\bclaude code\b|\bcopilot\b/i;
+// Non-AI: same repos and window, listed via the core REST API (the search API has strict secondary limits).
 for (const repo of repos) {
   if (other.length >= good.length) break;
   const [owner, name] = repo.split('/');
   try {
-    const res = await get('/search/issues', {
-      q: `repo:${repo} is:pr is:merged merged:>=${since} -head:claude/ -head:copilot/ -head:codex/ -author:app/copilot-swe-agent -author:app/dependabot -author:app/renovate`,
-      per_page: '15',
+    const list = await get(`/repos/${owner}/${name}/pulls`, {
+      state: 'closed',
       sort: 'updated',
+      direction: 'desc',
+      per_page: '40',
     });
     let taken = 0;
-    for (const it of res.items as any[]) {
+    for (const it of list as any[]) {
       if (taken >= want || other.length >= good.length) break;
-      if (it.user?.type === 'Bot') continue;
+      if (!it.merged_at || it.merged_at.slice(0, 10) < since || it.user?.type === 'Bot') continue;
+      if (/^(claude|copilot|codex|cursor|jules|devin)\//i.test(it.head?.ref ?? '')) continue;
       const pull = await get(`/repos/${owner}/${name}/pulls/${it.number}`);
       if (
         pull.changed_files < 1 ||
         pull.changed_files > 100 ||
-        /generated with|co-authored-by:.*(claude|copilot)/i.test(`${pull.body ?? ''}`)
+        AI_HINT.test(`${pull.body ?? ''} ${pull.title ?? ''}`)
       )
         continue;
       other.push({ url: it.html_url, repo });
       taken++;
     }
   } catch {}
-  await sleep(2200);
 }
 
 const prs = [

@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-11-30T19:46:44.379Z",
+  "basis": "benchmark of 262 public PRs (Dec 2026)",
+  "tiles": {
+    "S1": {
+      "value": {
+        "ai_pct": 46.7,
+        "other_pct": 37.5,
+        "n_ai": 150,
+        "n_other": 112
+      },
+      "n": 112,
+      "window": "benchmark"
+    },
+    "S2": {
+      "value": {
+        "median_pct": 64.9,
+        "n": 135
+      },
+      "n": 135,
+      "window": "benchmark"
+    },
+    "S5": {
+      "value": {
+        "median": 10.5,
+        "median_ai": 11,
+        "median_other": 10,
+        "hist": [125, 94, 29, 9, 4, 1, 0, 0, 0, 0]
+      },
+      "n": 262,
+      "window": "benchmark"
+    },
+    "S6": {
+      "value": {
+        "check": "C1",
+        "pct": 50.8
+      },
+      "n": 262,
+      "window": "benchmark"
+    }
+  },
+  "composition": {
+    "ai": 150,
+    "other": 112,
+    "failed": 0
+  }
+}

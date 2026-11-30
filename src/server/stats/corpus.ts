@@ -1,5 +1,6 @@
 import type { Report } from '../../core/types.ts';
 import type { BaselineDoc } from './compute.ts';
+import { MIN_SAMPLE } from './gates.ts';
 
 export interface CorpusEntry {
   ai: boolean;
@@ -47,59 +48,68 @@ export function aggregateCorpus(entries: CorpusEntry[], dateLabel: string): Base
   const topCheck = [...fired].sort((a, b) => b[1] - a[1])[0];
 
   const med = (xs: CorpusEntry[]) => median(xs.map((e) => e.report.score));
+  const all: BaselineDoc['tiles'] = {
+    S1: {
+      value: {
+        ai_pct: pct(gap(ai), ai.length),
+        other_pct: pct(gap(other), other.length),
+        n_ai: ai.length,
+        n_other: other.length,
+      },
+      n: Math.min(ai.length, other.length),
+      window: 'benchmark',
+    },
+    S2: {
+      value: { median_pct: r1((median(top3) ?? 0) * 100), n: top3.length },
+      n: top3.length,
+      window: 'benchmark',
+    },
+    S3: {
+      value: {
+        count: phantom,
+        reports: entries.filter((e) =>
+          e.report.findings.some((f) => f.checkId === 'C4' && f.severity === 'critical'),
+        ).length,
+      },
+      n: phantom,
+      window: 'benchmark',
+    },
+    S4: {
+      value: {
+        count: secrets,
+        reports: entries.filter((e) =>
+          e.report.findings.some((f) => f.checkId === 'C5' && f.severity === 'critical'),
+        ).length,
+      },
+      n: secrets,
+      window: 'benchmark',
+    },
+    S5: {
+      value: { median: med(entries) ?? 0, median_ai: med(ai), median_other: med(other), hist },
+      n: entries.length,
+      window: 'benchmark',
+    },
+    ...(topCheck
+      ? {
+          S6: {
+            value: { check: topCheck[0], pct: pct(topCheck[1], entries.length) },
+            n: entries.length,
+            window: 'benchmark',
+          },
+        }
+      : {}),
+  };
+  // Baseline tiles obey the SAME minimum samples as live tiles: a benchmark that found no phantom dependencies
+  // must not publish "0 dependencies" (we never show a zero or a statistic from a thin sample).
+  const tiles: BaselineDoc['tiles'] = {};
+  for (const [id, tile] of Object.entries(all) as Array<
+    [keyof typeof all, NonNullable<(typeof all)[keyof typeof all]>]
+  >) {
+    if ((tile.n ?? 0) >= MIN_SAMPLE[id]) tiles[id] = tile;
+  }
   return {
     generated_at: new Date().toISOString(),
     basis: `benchmark of ${entries.length} public PRs (${dateLabel})`,
-    tiles: {
-      S1: {
-        value: {
-          ai_pct: pct(gap(ai), ai.length),
-          other_pct: pct(gap(other), other.length),
-          n_ai: ai.length,
-          n_other: other.length,
-        },
-        n: Math.min(ai.length, other.length),
-        window: 'benchmark',
-      },
-      S2: {
-        value: { median_pct: r1((median(top3) ?? 0) * 100), n: top3.length },
-        n: top3.length,
-        window: 'benchmark',
-      },
-      S3: {
-        value: {
-          count: phantom,
-          reports: entries.filter((e) =>
-            e.report.findings.some((f) => f.checkId === 'C4' && f.severity === 'critical'),
-          ).length,
-        },
-        n: phantom,
-        window: 'benchmark',
-      },
-      S4: {
-        value: {
-          count: secrets,
-          reports: entries.filter((e) =>
-            e.report.findings.some((f) => f.checkId === 'C5' && f.severity === 'critical'),
-          ).length,
-        },
-        n: secrets,
-        window: 'benchmark',
-      },
-      S5: {
-        value: { median: med(entries) ?? 0, median_ai: med(ai), median_other: med(other), hist },
-        n: entries.length,
-        window: 'benchmark',
-      },
-      ...(topCheck
-        ? {
-            S6: {
-              value: { check: topCheck[0], pct: pct(topCheck[1], entries.length) },
-              n: entries.length,
-              window: 'benchmark',
-            },
-          }
-        : {}),
-    },
+    tiles,
   };
 }

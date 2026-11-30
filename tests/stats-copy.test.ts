@@ -52,12 +52,19 @@ describe('benchmark corpus aggregation', () => {
       'Dec 2026',
     );
     expect(doc.basis).toBe('benchmark of 4 public PRs (Dec 2026)');
-    expect(doc.tiles.S1?.value).toMatchObject({ n_ai: 2, n_other: 2, ai_pct: 100, other_pct: 50 });
-    expect(doc.tiles.S4?.value).toMatchObject({ count: 1 });
-    expect(doc.tiles.S5?.value).toMatchObject({ hist: expect.any(Array) });
-    expect((doc.tiles.S5?.value?.hist as number[]).reduce((a, b) => a + b, 0)).toBe(4);
-    const dump = JSON.stringify(doc);
+    expect(doc.tiles).toEqual({}); // 4 PRs is below every minimum sample: nothing is published
+    const many = Array.from({ length: 60 }, (_, i) => ({
+      ai: i % 2 === 0,
+      report: i % 3 === 0 ? withTests : noTests,
+    }));
+    const big = aggregateCorpus(many, 'Dec 2026');
+    expect(big.tiles.S1?.value).toMatchObject({ n_ai: 30, n_other: 30 });
+    expect(big.tiles.S5?.value).toMatchObject({ hist: expect.any(Array) });
+    expect((big.tiles.S5?.value?.hist as number[]).reduce((a, b) => a + b, 0)).toBe(60);
+    expect(big.tiles.S3).toBeUndefined(); // zero phantom dependencies: no "0" tile
+    expect(big.tiles.S4).toBeUndefined();
+    const dump = JSON.stringify([doc, big, aggregateCorpus([{ ai: true, report: secret }], 'x')]);
     expect(dump).not.toMatch(/AKIA|\bo\/r\b|"owner"|"repo"|alice/);
-    expect(doc.tiles.S7).toBeUndefined(); // activity/total/ticker are live-only
+    expect(big.tiles.S7).toBeUndefined(); // activity/total/ticker are live-only
   });
 });

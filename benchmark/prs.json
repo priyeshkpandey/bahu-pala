@@ -1,0 +1,1077 @@
+{
+  "header": {
+    "approved": true,
+    "generated": "2026-11-30T19:39:23.302Z",
+    "window": "merged since 2026-09-01 (90 days)",
+    "ai_queries": [
+      "is:pr is:merged merged:>=2026-09-01 head:claude/",
+      "is:pr is:merged merged:>=2026-09-01 head:copilot/",
+      "is:pr is:merged merged:>=2026-09-01 head:codex/",
+      "is:pr is:merged merged:>=2026-09-01 author:app/copilot-swe-agent",
+      "is:pr is:merged merged:>=2026-09-01 in:body \"Generated with Claude Code\""
+    ],
+    "non_ai_rule": "same repos, same window, human author, no AI branch/author/body signal; dependency bots excluded",
+    "caps": {
+      "per_repo_ai": 4,
+      "files": "1-100",
+      "excludes": "forks and archived repositories"
+    },
+    "counts": {
+      "ai": 150,
+      "other": 112,
+      "repos": 128
+    },
+    "approved_by": "owner (chat, 2026-12-01)",
+    "note": "Composition approved as proposed; discovery yielded 150 AI-assisted and 112 matched non-AI PRs (fewer than the 150 target)"
+  },
+  "prs": [
+    {
+      "url": "https://github.com/simplar-foundation/rfi-demo/pull/1",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/russelllgordon/nexdose-website/pull/5",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/neilsh/stunt-reel/pull/1456",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/abap-util/abap-util/pull/152",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/phanlemanh/delivery-loop/pull/69",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Hoshiko86/hoshi-paint/pull/279",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-web/pull/2994",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/robb-devo/aetherion-plugins/pull/216",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/lukeaupiais/convoy/pull/508",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/wellmindly/wellmindly-frontend-university/pull/3",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/omcglynn/PortfolioSite/pull/4",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/omcglynn/PortfolioSite/pull/3",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/codehamster69/tendril/pull/161",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/JackMagna/ferro/pull/13",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/strachcity/olavibot/pull/94",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/JosephJoshua/bolusi/pull/249",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/charliebeckstrand/midgard/pull/4493",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/overnightworks/marketplace/pull/1155",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/gauvinldebug/et-magique/pull/269",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/JlPersi/Bonerio-Local.-/pull/924",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/geoffroy-pradier/oikos/pull/1085",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Aika8/learning-exchange/pull/164",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/goehringcory-lang/Yosemite-Game/pull/275",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/nessalabs/nessa-agent/pull/1584",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/su2626/bastionos-install/pull/13",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/williamzahl/AI-Trading-Bot-1/pull/21",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/cooperking/cooperking.github.io/pull/1120",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-mobile/pull/2175",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/yemrey42/neu-kardiyo-app/pull/25",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/metalespunto-hash/Monedas/pull/12",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/felipesasso/felipesasso.github.io/pull/45",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/meshtastic/meshtastic-aether/pull/151",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Lietuva2/LT2/pull/96",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-web/pull/2997",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/quintentorre-png/coopspel/pull/111",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/technophile77/software-factory/pull/212",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/vildaclinic/vilda-calc/pull/1125",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/YukeshWorks/yukesh-works/pull/18",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/jp-raub/sem/pull/172",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/geminip784-arch/trace-discover/pull/67",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Sundowna/obsidian-ai-chatbridge/pull/126",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/chefkoch69/Tracking-app/pull/4",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/rtrimble13/portable/pull/81",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-mobile/pull/2176",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/almibarcurico-ai/erp-alma/pull/40",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/artRybka/Frame/pull/723",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/ShayanZafar/ShayanZafar.Github.io/pull/15",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/jorjazo/nocs/pull/82",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/fv-sternschnuppe/admin-app/pull/12",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/laughedelic/riglam-practice/pull/255",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/maikelimaadm-stack/MAIKE/pull/479",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/rograhl75-spec/grahl-campo/pull/150",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/somosvira/fazendinha/pull/452",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/AzoriHD/hampatu-ayllu/pull/12",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/AzoriHD/hampatu-ayllu/pull/13",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/AzoriHD/hampatu-ayllu/pull/10",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/AzoriHD/hampatu-ayllu/pull/11",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/junahn978/care-index/pull/73",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/ggrocco/age_of_knockout/pull/88",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/nanakayhacker/hillview-llc/pull/12",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Sayedun10/Sayedun10.github.io/pull/10",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/primepiece/Prime-piece/pull/199",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/florissimaflores/florissima/pull/59",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/halexdias31-pixel/family/pull/903",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/nross11/scullery/pull/11",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-mobile/pull/2177",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/GuidedChildhood/guided-childhood/pull/1790",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/open-guji/open-guji-dataset/pull/208",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/chrisconiasolucao-ship-it/emissor-nfse/pull/37",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Civ13/civ13-wiki/pull/1129",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/amessage-org/skills/pull/6",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/rajnishrise/mtclassesmotihari/pull/93",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/victorprouff/liens/pull/44",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/CLD-Interactive/Web-Site/pull/27",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Geoffe-Ga/adepthood/pull/3902",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/camcreativeNZ/groundwork-module-builder/pull/22",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/ivomainardi/MetroBIM/pull/51",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/lukevella/rallly/pull/3869",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/faadiallop/foundations/pull/48",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/wrkbtbb72y-debug/claude/pull/515",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/lloammes81/pleaseme-accesories/pull/62",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/NeoGio73/triplet/pull/9",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/tannerhilldodd-alt/tanner-portfolio/pull/9",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/exodonprofits/rental-genie/pull/140",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Markbase-Team/Markbase/pull/116",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/sputhuffup-debug/quotemaster/pull/18",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/hastla007/wp-passmaster/pull/56",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/rumphadvisory/Coveytracker/pull/46",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Esequiel378/skills/pull/7",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Esequiel378/skills/pull/9",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Esequiel378/skills/pull/8",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/alperahmet1990-debug/Pin-hunt-uk/pull/827",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Freeesta/mzlab/pull/3855",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/terminator40882/mtg_cardmaker/pull/4",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/ArthurHenrique-eng/ChurrasPlan/pull/56",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Musicos-Bethel/cancionero/pull/39",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Civ13/Civ13/pull/8104",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/vegekyd-sys/v-openclaw-platform/pull/718",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/shivchro-blip/Playwright/pull/84",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/pmnmalo/Silinx/pull/6564",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/MJSpatacco715/spataccoanalytics-site/pull/92",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/yusuf-physics/yusuf-physics.github.io/pull/7",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/andreameloni1984-sys/commodity-news-scanner/pull/291",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/frames-engineering/lamble-ethglobal/pull/475",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/smart-school-suite/school_smart_suite_desktop_app/pull/119",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/orweis/phean/pull/87",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/thomasveje/3d-book-viewer/pull/22",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/jdrudev/addon-menu/pull/3",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/amessage-org/clients/pull/5",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/tamytamy1108/pallo-app/pull/323",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/pressj01/portfolio-Tracking-client/pull/66",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/khalilcader/main/pull/447",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/GabrielDaFontouraBarbosa/fonterector/pull/7",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/hasan2733/computer_graphics_and_animation/pull/4",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/hasan2733/computer_graphics_and_animation/pull/1",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/hasan2733/computer_graphics_and_animation/pull/3",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Hantian04/campustown-home-sales-site/pull/4",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/jesundma/ohtuvarasto/pull/2",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/0123world/greenliving/pull/11",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/rojizo/gpu-niri-switch/pull/2",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/makr-code/ThemisDB/pull/8454",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/braydenanderson2014/ArduinoLinkedList/pull/5",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/braydenanderson2014/ArduinoLinkedList/pull/6",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/makr-code/ThemisDB/pull/8455",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/olivomarco/agentic-software-factory/pull/124",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/olivomarco/agentic-software-factory/pull/120",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/olivomarco/agentic-software-factory/pull/123",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/alicoskun1/acshield/pull/1",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/AlbaiAdrian/skills-deploy-to-azure/pull/4",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/olivomarco/agentic-software-factory/pull/146",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/DCLabsInc/featureberry-ios-sdk/pull/144",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/RATDevs/Rocket-Analysis-Tool/pull/27",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/py1sl/neutron_tools/pull/113",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/bashirchou/fitness-app/pull/1",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/DCLabsInc/featureberry-ios-sdk/pull/146",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/mpoeckl/agents-on-the-critical-path/pull/10",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/microsoft/TypeScript/pull/65716",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/makr-code/ThemisDB/pull/8450",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Chsebas98/app_auronix/pull/20",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Chsebas98/app_auronix/pull/16",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Chsebas98/app_auronix/pull/46",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Chsebas98/app_auronix/pull/44",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/SteinMonteiro/mendeley-link/pull/1",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/ALM4Dataverse/ALM4Dataverse/pull/156",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/0123world/greenliving/pull/10",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/garodriguezlp/cf-explorer/pull/22",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Es2290/MonPortfolio/pull/2",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/solymanHossen/bismillautomobile/pull/3",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/rmallorybpc/recipes/pull/70",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Tearran/wildlands/pull/38",
+      "group": "ai"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-web/pull/2892",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-web/pull/2894",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-web/pull/2898",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-web/pull/2902",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-web/pull/2905",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Aika8/learning-exchange/pull/219",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Aika8/learning-exchange/pull/210",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Aika8/learning-exchange/pull/207",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Aika8/learning-exchange/pull/203",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Aika8/learning-exchange/pull/201",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/nessalabs/nessa-agent/pull/1555",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/nessalabs/nessa-agent/pull/1552",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/nessalabs/nessa-agent/pull/1547",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/nessalabs/nessa-agent/pull/1539",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/nessalabs/nessa-agent/pull/1527",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-mobile/pull/2045",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-mobile/pull/2049",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-mobile/pull/2051",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-mobile/pull/2052",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Riftn/riftn-mobile/pull/2053",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/meshtastic/meshtastic-aether/pull/128",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/meshtastic/meshtastic-aether/pull/132",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/meshtastic/meshtastic-aether/pull/130",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/vildaclinic/vilda-calc/pull/1123",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/vildaclinic/vilda-calc/pull/1122",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/vildaclinic/vilda-calc/pull/1121",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/vildaclinic/vilda-calc/pull/1120",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/vildaclinic/vilda-calc/pull/1119",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/YukeshWorks/yukesh-works/pull/8",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/YukeshWorks/yukesh-works/pull/7",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/YukeshWorks/yukesh-works/pull/6",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/YukeshWorks/yukesh-works/pull/5",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/YukeshWorks/yukesh-works/pull/4",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/jp-raub/sem/pull/151",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/jp-raub/sem/pull/150",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/jp-raub/sem/pull/149",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/jp-raub/sem/pull/148",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/jp-raub/sem/pull/147",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/maikelimaadm-stack/MAIKE/pull/453",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/maikelimaadm-stack/MAIKE/pull/447",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/maikelimaadm-stack/MAIKE/pull/444",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/maikelimaadm-stack/MAIKE/pull/440",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/ggrocco/age_of_knockout/pull/79",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Civ13/civ13-wiki/pull/1120",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Geoffe-Ga/adepthood/pull/3876",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Geoffe-Ga/adepthood/pull/3862",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Geoffe-Ga/adepthood/pull/3857",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Geoffe-Ga/adepthood/pull/3851",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Geoffe-Ga/adepthood/pull/3850",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/lukevella/rallly/pull/3866",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/lukevella/rallly/pull/3862",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/lukevella/rallly/pull/3859",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/lukevella/rallly/pull/3852",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/lukevella/rallly/pull/3849",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Esequiel378/skills/pull/15",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Esequiel378/skills/pull/14",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Esequiel378/skills/pull/39",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Esequiel378/skills/pull/38",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Esequiel378/skills/pull/11",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/ArthurHenrique-eng/ChurrasPlan/pull/33",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/ArthurHenrique-eng/ChurrasPlan/pull/32",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Civ13/Civ13/pull/8097",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Civ13/Civ13/pull/8086",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Civ13/Civ13/pull/8069",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Civ13/Civ13/pull/8071",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Civ13/Civ13/pull/8065",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/andreameloni1984-sys/commodity-news-scanner/pull/256",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/andreameloni1984-sys/commodity-news-scanner/pull/247",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/andreameloni1984-sys/commodity-news-scanner/pull/246",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/andreameloni1984-sys/commodity-news-scanner/pull/222",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/pressj01/portfolio-Tracking-client/pull/45",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/hasan2733/computer_graphics_and_animation/pull/2",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Hantian04/campustown-home-sales-site/pull/3",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Hantian04/campustown-home-sales-site/pull/2",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Hantian04/campustown-home-sales-site/pull/1",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/olivomarco/agentic-software-factory/pull/163",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/olivomarco/agentic-software-factory/pull/164",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/olivomarco/agentic-software-factory/pull/165",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/olivomarco/agentic-software-factory/pull/160",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/olivomarco/agentic-software-factory/pull/162",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/AlbaiAdrian/skills-deploy-to-azure/pull/5",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/AlbaiAdrian/skills-deploy-to-azure/pull/3",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/AlbaiAdrian/skills-deploy-to-azure/pull/2",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/DCLabsInc/featureberry-ios-sdk/pull/100",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/DCLabsInc/featureberry-ios-sdk/pull/94",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/DCLabsInc/featureberry-ios-sdk/pull/93",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/DCLabsInc/featureberry-ios-sdk/pull/92",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/DCLabsInc/featureberry-ios-sdk/pull/84",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/RATDevs/Rocket-Analysis-Tool/pull/15",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/RATDevs/Rocket-Analysis-Tool/pull/13",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/py1sl/neutron_tools/pull/91",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/microsoft/TypeScript/pull/65676",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/microsoft/TypeScript/pull/65701",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/microsoft/TypeScript/pull/65702",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/microsoft/TypeScript/pull/63905",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/microsoft/TypeScript/pull/64936",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Chsebas98/app_auronix/pull/10",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/ALM4Dataverse/ALM4Dataverse/pull/161",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/ALM4Dataverse/ALM4Dataverse/pull/160",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/ALM4Dataverse/ALM4Dataverse/pull/159",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/ALM4Dataverse/ALM4Dataverse/pull/145",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/ALM4Dataverse/ALM4Dataverse/pull/146",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/garodriguezlp/cf-explorer/pull/23",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/garodriguezlp/cf-explorer/pull/20",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/garodriguezlp/cf-explorer/pull/21",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/garodriguezlp/cf-explorer/pull/19",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/garodriguezlp/cf-explorer/pull/16",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Tearran/wildlands/pull/37",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Tearran/wildlands/pull/36",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Tearran/wildlands/pull/35",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Tearran/wildlands/pull/34",
+      "group": "other"
+    },
+    {
+      "url": "https://github.com/Tearran/wildlands/pull/33",
+      "group": "other"
+    }
+  ]
+}
