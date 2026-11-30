@@ -9,7 +9,10 @@ const ICON: Record<string, string> = {
 };
 
 /** Paste-ready Markdown for a PR comment. Evidence is already redacted by the checks. */
-export function renderMarkdown(report: Report, meta?: PrMeta): string {
+export function renderMarkdown(
+  report: Report,
+  meta?: Pick<PrMeta, 'owner' | 'repo' | 'number'>,
+): string {
   const l: string[] = [];
   const head = meta ? ` for ${meta.owner}/${meta.repo}#${meta.number}` : '';
   l.push(`## PR Risk Gate${head}`, '');

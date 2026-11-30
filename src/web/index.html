@@ -3,10 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>bahu-pala · PR Risk Gate</title>
+    <title>PR Risk Gate · deterministic risk reports for GitHub pull requests</title>
+    <meta name="description" content="Paste a public GitHub pull request URL and get an explainable risk report: review-first files, hallucinated dependencies, leaked secrets, weakened tests. No AI judging your PR." />
+    <meta property="og:title" content="PR Risk Gate" />
+    <meta property="og:description" content="Deterministic, explainable risk reports for public GitHub pull requests." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary" />
+    <script src="/theme-init.js"></script>
   </head>
   <body>
-    <main id="app"><h1>PR Risk Gate</h1><p>Scaffold is up.</p></main>
+    <div class="page">
+      <header class="navbar navbar-expand-md d-print-none">
+        <div class="container-xl">
+          <a href="/" class="navbar-brand fw-bold" id="brand"><span class="mono">PR</span> Risk Gate</a>
+          <div class="ms-auto d-flex align-items-center gap-2">
+            <a class="btn btn-ghost-secondary" href="https://github.com/priyeshkpandey/bahu-pala" target="_blank" rel="noopener noreferrer">Source</a>
+            <button class="btn btn-icon" id="theme-toggle" type="button" aria-label="Toggle light/dark theme"></button>
+          </div>
+        </div>
+      </header>
+      <main class="page-wrapper"><div class="page-body"><div class="container-xl" id="app" aria-live="polite"></div></div></main>
+      <footer class="footer footer-transparent d-print-none">
+        <div class="container-xl text-secondary small">
+          Deterministic checks, no AI judging your PR. Public repositories only. <a href="/privacy">Privacy</a>
+        </div>
+      </footer>
+    </div>
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

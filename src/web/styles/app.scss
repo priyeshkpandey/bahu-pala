@@ -1,0 +1,70 @@
+// Selective Tabler (Bootstrap 5.3) build: only the partials the public SPA uses. Never `@use 'tabler'`.
+@use "@tabler/core/scss/config" with (
+  $font-family-sans-serif: (
+    "Inter Variable",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif,
+  )
+);
+
+@use "@tabler/core/scss/bootstrap/root" as bootstrap_root;
+@use "@tabler/core/scss/bootstrap/reboot" as bootstrap_reboot;
+@use "@tabler/core/scss/bootstrap/type" as bootstrap_type;
+@use "@tabler/core/scss/bootstrap/containers" as bootstrap_containers;
+@use "@tabler/core/scss/bootstrap/grid" as bootstrap_grid;
+@use "@tabler/core/scss/bootstrap/tables" as bootstrap_tables;
+@use "@tabler/core/scss/bootstrap/forms" as bootstrap_forms;
+@use "@tabler/core/scss/bootstrap/buttons" as bootstrap_buttons;
+@use "@tabler/core/scss/bootstrap/transitions" as bootstrap_transitions;
+@use "@tabler/core/scss/bootstrap/nav" as bootstrap_nav;
+@use "@tabler/core/scss/bootstrap/navbar" as bootstrap_navbar;
+@use "@tabler/core/scss/bootstrap/card" as bootstrap_card;
+@use "@tabler/core/scss/bootstrap/progress" as bootstrap_progress;
+@use "@tabler/core/scss/bootstrap/list-group" as bootstrap_list_group;
+@use "@tabler/core/scss/bootstrap/toasts" as bootstrap_toasts;
+@use "@tabler/core/scss/bootstrap/utilities/api" as utilities_api;
+@use "@tabler/core/scss/props" as scss_props;
+
+@use "@tabler/core/scss/layout/root" as layout_root;
+@use "@tabler/core/scss/layout/animations" as layout_animations;
+@use "@tabler/core/scss/layout/core" as layout_core;
+@use "@tabler/core/scss/layout/navbar" as layout_navbar;
+@use "@tabler/core/scss/layout/page" as layout_page;
+@use "@tabler/core/scss/layout/footer" as layout_footer;
+@use "@tabler/core/scss/layout/dark" as layout_dark;
+@use "@tabler/core/scss/layout/accessibility" as layout_accessibility;
+
+@use "@tabler/core/scss/ui/accordion" as ui_accordion;
+@use "@tabler/core/scss/ui/alerts" as ui_alerts;
+@use "@tabler/core/scss/ui/badges" as ui_badges;
+@use "@tabler/core/scss/ui/buttons" as ui_buttons;
+@use "@tabler/core/scss/ui/cards" as ui_cards;
+@use "@tabler/core/scss/ui/close" as ui_close;
+@use "@tabler/core/scss/ui/empty" as ui_empty;
+@use "@tabler/core/scss/ui/forms" as ui_forms;
+@use "@tabler/core/scss/ui/forms/form-icon" as forms_form_icon;
+@use "@tabler/core/scss/ui/forms/validation" as forms_validation;
+@use "@tabler/core/scss/ui/icons" as ui_icons;
+@use "@tabler/core/scss/ui/lists" as ui_lists;
+@use "@tabler/core/scss/ui/loaders" as ui_loaders;
+@use "@tabler/core/scss/ui/nav" as ui_nav;
+@use "@tabler/core/scss/ui/progress" as ui_progress;
+@use "@tabler/core/scss/ui/status" as ui_status;
+@use "@tabler/core/scss/ui/tables" as ui_tables;
+@use "@tabler/core/scss/ui/toasts" as ui_toasts;
+@use "@tabler/core/scss/ui/type" as ui_type;
+@use "@tabler/core/scss/ui/kbd" as ui_kbd;
+@use "@tabler/core/scss/ui/placeholder" as ui_placeholder;
+@use "@tabler/core/scss/ui/datagrid" as ui_datagrid;
+
+@use "@tabler/core/scss/helpers/index" as helpers_index;
+@use "@tabler/core/scss/utils/background" as utils_background;
+@use "@tabler/core/scss/utils/colors" as utils_colors;
+@use "@tabler/core/scss/utils/sizing" as utils_sizing;
+@use "@tabler/core/scss/utils/text" as utils_text;
+@use "@tabler/core/scss/utils/shadow" as utils_shadow;
+
+@use "app-custom";

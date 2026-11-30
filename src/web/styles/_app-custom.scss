@@ -1,0 +1,77 @@
+// Project-specific CSS (budget <= 5 KB).
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF,
+    U+0131,
+    U+0152-0153,
+    U+02BB-02BC,
+    U+02C6,
+    U+02DA,
+    U+02DC,
+    U+0304,
+    U+0308,
+    U+0329,
+    U+2000-206F,
+    U+20AC,
+    U+2122,
+    U+2191,
+    U+2193,
+    U+2212,
+    U+2215,
+    U+FEFF,
+    U+FFFD;
+}
+// Reserved slot for the home stat strip (Phase 6): prevents layout shift.
+.stats-slot {
+  min-height: 9rem;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.break-path {
+  word-break: break-all;
+}
+// Score ring: conic gradient driven by --pct and --ring colour.
+.score-ring {
+  --pct: 0;
+  --ring: var(--green);
+  width: 7rem;
+  height: 7rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: conic-gradient(var(--ring) calc(var(--pct) * 1%), var(--border-color) 0%);
+  position: relative;
+}
+.score-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0.55rem;
+  border-radius: 50%;
+  background: var(--bg-surface);
+}
+.score-ring > span {
+  position: relative;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.score-ring small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--secondary);
+}
+.evidence {
+  background: var(--bg-surface-secondary);
+  border-radius: var(--border-radius);
+  padding: 0.4rem 0.6rem;
+}

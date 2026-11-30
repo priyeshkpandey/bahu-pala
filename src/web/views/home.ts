@@ -1,0 +1,112 @@
+import { COPY } from '../copy.ts';
+import { clear, el, icon } from '../dom.ts';
+import { EXAMPLES } from '../examples.ts';
+import { track } from '../telemetry/track.ts';
+
+export interface HomeHandlers {
+  onSubmit(url: string, source: 'input' | 'example'): void;
+}
+
+export function renderHome(
+  root: HTMLElement,
+  h: HomeHandlers,
+  error?: { title: string; body: string },
+): void {
+  clear(root);
+  const input = el('input', {
+    class: 'form-control form-control-lg',
+    attrs: {
+      type: 'url',
+      id: 'pr-url',
+      name: 'url',
+      placeholder: COPY.inputPlaceholder,
+      autocomplete: 'off',
+      spellcheck: 'false',
+      'aria-label': COPY.inputLabel,
+      required: '',
+    },
+  });
+  const form = el(
+    'form',
+    {
+      class: 'row g-2 justify-content-center',
+      attrs: { novalidate: '' },
+      on: {
+        submit: (e) => {
+          e.preventDefault();
+          const v = input.value.trim();
+          if (v) h.onSubmit(v, 'input');
+        },
+      },
+    },
+    el('div', { class: 'col-12 col-md-8' }, input),
+    el(
+      'div',
+      { class: 'col-12 col-md-auto' },
+      el(
+        'button',
+        { class: 'btn btn-primary btn-lg w-100', attrs: { type: 'submit' } },
+        icon('search', 'me-1'),
+        COPY.submit,
+      ),
+    ),
+  );
+  input.addEventListener('focus', () => track('url_input_focus'), { once: true });
+
+  root.append(
+    el(
+      'section',
+      { class: 'text-center py-5 mx-auto', attrs: { style: 'max-width: 46rem' } },
+      el('h1', { class: 'display-6 fw-bold mb-3', text: COPY.heroTitle }),
+      el('p', { class: 'lead text-secondary mb-4', text: COPY.heroSub }),
+      error &&
+        el(
+          'div',
+          { class: 'alert alert-danger text-start', attrs: { role: 'alert' } },
+          el('h4', { class: 'alert-title', text: error.title }),
+          el('div', { text: error.body }),
+        ),
+      form,
+      el(
+        'div',
+        { class: 'mt-3 text-secondary small' },
+        `${COPY.examplesLabel}: `,
+        ...EXAMPLES.flatMap((ex, i) => [
+          i > 0 && ' · ',
+          el('a', {
+            class: 'link-secondary',
+            text: ex.label,
+            attrs: { href: ex.url, title: ex.url },
+            on: {
+              click: (e) => {
+                e.preventDefault();
+                track('example_click', { index: i });
+                h.onSubmit(ex.url, 'example');
+              },
+            },
+          }),
+        ]),
+      ),
+      el('p', { class: 'mt-4 text-secondary small', text: COPY.privacy }),
+    ),
+    el('div', { class: 'stats-slot', attrs: { id: 'stats-slot', 'aria-hidden': 'true' } }),
+  );
+  input.focus();
+}
+
+export function renderLoading(root: HTMLElement, url: string): void {
+  clear(root);
+  root.append(
+    el(
+      'div',
+      { class: 'text-center py-6 mx-auto', attrs: { style: 'max-width: 36rem; padding: 4rem 0' } },
+      el('div', { class: 'spinner-border text-primary mb-3', attrs: { role: 'status' } }),
+      el('h2', { class: 'h3', text: 'Reading the pull request…' }),
+      el('p', { class: 'text-secondary break-path', text: url }),
+      el('p', {
+        class: 'text-secondary small',
+        text: 'Fetching files, checking dependencies against package registries, running 12 checks.',
+      }),
+    ),
+  );
+}

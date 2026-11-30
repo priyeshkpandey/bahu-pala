@@ -100,6 +100,8 @@ Full layout, schemas, API: `02_IMPLEMENTATION_PLAN.md` §2–§5c.
 - Firestore store was smoke-tested live with ADC (set/get/TTL fields). Cache bodies are stored as JSON strings; doc ids are sha256 of the key.
 - Registry lookups: npm uses the abbreviated doc, and only fetches full doc + weekly downloads when the package has <= 5 versions (new/obscure); 40 lookups max per analysis, 1.5 s timeout, 24 h cache, failures => `unknown`.
 - C10 also flags non-dependency, non-automation `Bot` authors (labelled "not necessarily AI") and body phrases like "an AI maintainer" (found from real PR #5680).
+- **Frontend (Phase 3):** Tabler **1.7** uses _unprefixed_ CSS variables (`var(--green)`, `--border-color`, `--bg-surface`), not `--tblr-*`. `src/web/styles/app.scss` is a selective `@use` list (each needs a unique `as` alias); PurgeCSS runs in `vite.config.ts` on prod builds only. PurgeCSS cannot see inline-style `var()` references, so `variables: false`; dynamic class names must appear as full string literals in `src/web/**/*.ts`. Icons are `<symbol>`s with stroke attrs set on the symbol (outline SVGs carry them on `<svg>`, which the sprite drops). `conic-gradient` stops need units (`0%`). Bootstrap tab panes: put `.tab-pane` on a wrapper div (it forces `display:block`, breaking `.row` children). Measured: public JS ~15 KB gz, CSS ~15 KB gz.
+- Browser checks: use Claude-in-Chrome against a built server (`npm run build && PORT=8791 STORAGE=memory node dist/server/index.js`); never reuse 5173/8080.
 - _(add: upstream quirks, flaky tests, environment issues, decisions that surprised you)_
 
 ## 8. Project facts  <!-- Phase 0/7 fill in; no secrets -->
