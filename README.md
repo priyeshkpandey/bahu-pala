@@ -1,6 +1,6 @@
 # bahu-pala (PR Risk Gate)
 
-Paste a public GitHub pull request URL and get a deterministic, explainable risk report: a score, a "review first" file ranking, findings with evidence (invented dependencies, leaked secrets, weakened tests, risky CI changes), and a reviewer checklist. No AI judges your PR. See [METHODOLOGY.md](METHODOLOGY.md) for every weight and threshold.
+Paste a public GitHub pull request URL (or a repository URL, to triage all its open PRs) and get a deterministic, explainable risk report: a score, a "review first" file ranking, findings with evidence (invented dependencies, leaked secrets, weakened tests, risky CI changes), and a reviewer checklist. No AI judges your PR. See [METHODOLOGY.md](METHODOLOGY.md) for every weight and threshold.
 
 Live: https://bahu-pala-32odgqwzbq-uc.a.run.app
 
@@ -54,6 +54,7 @@ For `GITHUB_TOKEN`, create a new fine-grained read-only token and add it with `g
 ## Known gaps
 
 - Typosquat reference lists are short (about 100 names per ecosystem).
-- Not built yet: open-PR triage by repo URL, admin dashboard, reviewer comparison, home-page statistics.
+- Not built yet: admin dashboard, reviewer comparison, home-page statistics.
+- Repo scans of very large repositories load slowly (GitHub takes several seconds per 50 PRs) and are capped at the 200 most recently updated open PRs.
 
 Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

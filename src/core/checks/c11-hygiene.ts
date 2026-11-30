@@ -35,7 +35,7 @@ export const c11Hygiene: Check = {
       );
     }
     const loc = effectiveLoc(input);
-    if (input.commits.length === 1 && loc > T.hygieneGiantCommitLoc) {
+    if ((input.commitCount ?? input.commits.length) === 1 && loc > T.hygieneGiantCommitLoc) {
       findings.push(
         mk('C11', 'low', `Single commit with ${loc} changed lines`, {
           evidence: '1 commit',

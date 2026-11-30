@@ -18,6 +18,10 @@ ID=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' <<<"$body" | head -n1)
 
 code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/report/$ID"); [ "$code" = 200 ] || fail "report $code"; ok "report by id"
 
+scan=$(curl -s -w '\n%{http_code}' "${H[@]}" -H 'content-type: application/json' -X POST "$URL/api/repo/scan" -d '{"url":"https://github.com/honojs/website"}')
+[ "$(tail -n1 <<<"$scan")" = 200 ] || fail "repo scan: $(tail -n1 <<<"$scan")"
+grep -q '"rows"' <<<"$scan" || fail "repo scan: no rows"; ok "repo scan (triage queue)"
+
 EID="SMOKE$(date +%s)$RANDOM"
 code=$(curl -s -o /dev/null -w '%{http_code}' "${H[@]}" -X POST "$URL/api/ev" -d \
   "{\"v\":1,\"ctx\":{\"visitor_id\":\"smoke_visitor_01\",\"session_id\":\"smoke_session_01\"},\"events\":[{\"id\":\"$EID\",\"name\":\"page_view\",\"props\":{\"view\":\"smoke\"}}]}")

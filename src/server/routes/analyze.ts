@@ -69,7 +69,10 @@ export async function analyzeUrl(
   const body = BodySchema.safeParse(rawUrl);
   if (!body.success) throw new ApiError('INVALID_URL', 'Paste a GitHub pull request URL.');
   const parsed = parseGithubUrl(body.data.url);
-  if (!parsed.ok) throw new ApiError(parsed.code, parsed.message);
+  if (!parsed.ok)
+    throw new ApiError(parsed.code === 'NOT_A_REPO' ? 'NOT_A_PR' : parsed.code, parsed.message);
+  if (parsed.kind === 'repo')
+    throw new ApiError('NOT_A_PR', 'That link is a repository, not a pull request.');
   const ref = { owner: parsed.owner, repo: parsed.repo, number: parsed.number };
   const latestKey = `latest__${ref.owner}__${ref.repo}__${ref.number}`.toLowerCase();
 

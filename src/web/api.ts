@@ -1,4 +1,4 @@
-import type { Report } from '../core/types.ts';
+import type { Report, TriageRow } from '../core/types.ts';
 
 export interface PrSummary {
   owner: string;
@@ -26,7 +26,7 @@ export class ApiFailure extends Error {
   }
 }
 
-async function call(path: string, init?: RequestInit): Promise<AnalyzeResult> {
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, init);
@@ -42,13 +42,39 @@ async function call(path: string, init?: RequestInit): Promise<AnalyzeResult> {
       body.error?.message ?? 'Request failed',
       body.error?.retry_after,
     );
-  return body as unknown as AnalyzeResult;
+  return body as unknown as T;
 }
 
 export const analyze = (url: string) =>
-  call('/api/analyze', {
+  call<AnalyzeResult>('/api/analyze', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ url }),
   });
-export const getReport = (id: string) => call(`/api/report/${encodeURIComponent(id)}`);
+export const getReport = (id: string) =>
+  call<AnalyzeResult>(`/api/report/${encodeURIComponent(id)}`);
+
+export interface ScanResult {
+  id: string;
+  owner: string;
+  repo: string;
+  open_total: number;
+  scanned: number;
+  truncated: boolean;
+  complete: boolean;
+  cache_hit: boolean;
+  next_cursor: string | null;
+  rows: TriageRow[];
+  budget: { graphql_remaining: number | null; rest_remaining: number | null };
+}
+
+export const startScan = (url: string) =>
+  call<ScanResult>('/api/repo/scan', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+export const nextScanPage = (id: string, cursor: string) =>
+  call<ScanResult>(`/api/repo/scan/${encodeURIComponent(id)}?cursor=${encodeURIComponent(cursor)}`);
+export const getSnapshot = (id: string) =>
+  call<ScanResult>(`/api/repo/snapshot/${encodeURIComponent(id)}`);

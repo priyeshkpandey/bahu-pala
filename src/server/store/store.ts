@@ -2,6 +2,22 @@ export interface Flags {
   [key: string]: unknown;
 }
 
+export interface ScanDoc {
+  id: string;
+  owner: string;
+  repo: string;
+  created_at: string;
+  /** Epoch ms; Firestore TTL field (7 days). */
+  expire_at: number;
+  open_total: number;
+  scanned: number;
+  truncated: boolean;
+  pages: number;
+  /** Raw GitHub cursor for the next page, or null when the scan is complete. */
+  next_cursor: string | null;
+  rows: import('../../core/types.ts').TriageRow[];
+}
+
 export interface AuditEntry {
   ts: string;
   login: string;
@@ -16,6 +32,11 @@ export interface Store {
   /** Maps a report cache key (owner__repo__pr__sha__engine) to a report id. */
   getReportId(key: string): Promise<string | undefined>;
   putReportKey(key: string, id: string): Promise<void>;
+  getScan(id: string): Promise<ScanDoc | undefined>;
+  putScan(id: string, scan: ScanDoc): Promise<void>;
+  /** Recent scan per repo (owner__repo), used to reuse scans for 10 minutes. */
+  getScanKey(key: string): Promise<{ scan_id: string; created_at: number } | undefined>;
+  putScanKey(key: string, value: { scan_id: string; created_at: number }): Promise<void>;
   getCache(key: string): Promise<{ etag?: string; body: unknown; fetchedAt: number } | undefined>;
   putCache(key: string, value: { etag?: string; body: unknown }, ttlMs?: number): Promise<void>;
   getFlags(): Promise<Flags>;

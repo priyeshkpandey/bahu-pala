@@ -1,8 +1,9 @@
 import 'bootstrap/js/dist/collapse';
 import 'bootstrap/js/dist/tab';
 import './styles/app.scss';
-import type { AnalyzeResult } from './api.ts';
-import { ApiFailure, analyze, getReport } from './api.ts';
+import { parseGithubUrl } from '../core/parse-url.ts';
+import type { AnalyzeResult, ScanResult } from './api.ts';
+import { ApiFailure, analyze, getReport, getSnapshot, nextScanPage, startScan } from './api.ts';
 import { ERROR_COPY } from './copy.ts';
 import { icon } from './dom.ts';
 import sprite from './icons/sprite.svg?raw';
@@ -10,6 +11,7 @@ import { initTelemetry, pageStart } from './telemetry/init.ts';
 import { startWorkflow, track } from './telemetry/track.ts';
 import { renderHome, renderLoading } from './views/home.ts';
 import { renderPrivacy } from './views/privacy.ts';
+import { renderRepo } from './views/repo.ts';
 import { renderReport } from './views/report.ts';
 
 const root = document.getElementById('app') as HTMLElement;
@@ -56,7 +58,50 @@ function showResult(result: AnalyzeResult, push: boolean): void {
   window.scrollTo({ top: 0 });
 }
 
+function showRepo(scan: ScanResult, snapshot: boolean): void {
+  pageStart(snapshot ? 'snapshot' : 'repo');
+  document.title = `Review queue · ${scan.owner}/${scan.repo}`;
+  renderRepo(
+    root,
+    scan,
+    {
+      loadMore: snapshot ? undefined : nextScanPage,
+      analyze,
+      onBack: () => {
+        history.pushState({}, '', '/');
+        showHome();
+      },
+    },
+    snapshot,
+  );
+  window.scrollTo({ top: 0 });
+}
+
+async function runRepo(url: string, source: 'input' | 'example'): Promise<void> {
+  const t0 = performance.now();
+  track('repo_scan_submit', { source });
+  renderLoading(root, url, 'Scanning open pull requests…');
+  try {
+    const scan = await startScan(url);
+    track('repo_scan_result', {
+      ok: true,
+      ms: Math.round(performance.now() - t0),
+      truncated: scan.truncated,
+      cached: scan.cache_hit,
+    });
+    history.pushState({}, '', `/s/${scan.id}`);
+    showRepo(scan, false);
+  } catch (e) {
+    const code = e instanceof ApiFailure ? e.code : 'NETWORK';
+    track('repo_scan_result', { ok: false, code });
+    showHome(errorView(code));
+  }
+}
+
 async function run(url: string, source: 'input' | 'example'): Promise<void> {
+  const parsed = parseGithubUrl(url);
+  if (!parsed.ok) return showHome(errorView(parsed.code));
+  if (parsed.kind === 'repo') return runRepo(url, source);
   const t0 = performance.now();
   startWorkflow();
   track('analyze_submit', { source });
@@ -81,6 +126,15 @@ async function route(): Promise<void> {
     pageStart('privacy');
     document.title = 'Privacy · PR Risk Gate';
     return renderPrivacy(root);
+  }
+  const s = /^\/s\/([A-Za-z0-9_-]{6,32})\/?$/.exec(location.pathname);
+  if (s?.[1]) {
+    renderLoading(root, 'Loading shared snapshot…');
+    try {
+      return showRepo(await getSnapshot(s[1]), true);
+    } catch (e) {
+      return showHome(errorView(e instanceof ApiFailure ? e.code : 'NETWORK'));
+    }
   }
   const m = /^\/r\/([A-Za-z0-9_-]{6,32})\/?$/.exec(location.pathname);
   if (!m?.[1]) return showHome();

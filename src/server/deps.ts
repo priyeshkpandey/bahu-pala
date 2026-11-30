@@ -3,6 +3,8 @@ import { MemoryAnalytics } from './analytics/memory.ts';
 import { env } from './config.ts';
 import type { GithubClient } from './integrations/github.ts';
 import { createGithubClient } from './integrations/github.ts';
+import type { GraphqlClient } from './integrations/github-graphql.ts';
+import { createGraphqlClient } from './integrations/github-graphql.ts';
 import type { RegistryClient } from './integrations/registries.ts';
 import { createRegistryClient } from './integrations/registries.ts';
 import { MetricsService } from './metrics/service.ts';
@@ -19,9 +21,10 @@ export interface Deps {
   sink: EventSink;
   metrics: MetricsService;
   /** Mutable runtime facts (e.g. last seen GitHub rate-limit headroom) for server-side metrics. */
-  state: { githubRemaining?: number };
+  state: { githubRemaining?: number; graphqlRemaining?: number; graphqlAt?: number };
   analytics: Analytics;
   github: GithubClient;
+  graphql: GraphqlClient;
   registry: RegistryClient;
   now: () => number;
 }
@@ -46,6 +49,13 @@ export function createDeps(): Deps {
       store,
       onRateLimit: (n) => {
         state.githubRemaining = n;
+      },
+    }),
+    graphql: createGraphqlClient({
+      token: env.githubToken,
+      onRateLimit: (n) => {
+        state.graphqlRemaining = n;
+        state.graphqlAt = Date.now();
       },
     }),
     registry: createRegistryClient({ store }),

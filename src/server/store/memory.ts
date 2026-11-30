@@ -1,7 +1,9 @@
-import type { AuditEntry, Flags, Store } from './store.ts';
+import type { AuditEntry, Flags, ScanDoc, Store } from './store.ts';
 
 export class MemoryStore implements Store {
   private reports = new Map<string, unknown>();
+  private scans = new Map<string, ScanDoc>();
+  private scanKeys = new Map<string, { scan_id: string; created_at: number }>();
   private reportKeys = new Map<string, string>();
   private cache = new Map<
     string,
@@ -22,6 +24,19 @@ export class MemoryStore implements Store {
   }
   async putReportKey(key: string, id: string) {
     this.reportKeys.set(key, id);
+  }
+  async getScan(id: string) {
+    const s = this.scans.get(id);
+    return s && s.expire_at > Date.now() ? structuredClone(s) : undefined;
+  }
+  async putScan(id: string, scan: ScanDoc) {
+    this.scans.set(id, structuredClone(scan));
+  }
+  async getScanKey(key: string) {
+    return this.scanKeys.get(key);
+  }
+  async putScanKey(key: string, value: { scan_id: string; created_at: number }) {
+    this.scanKeys.set(key, value);
   }
   async getCache(key: string) {
     const hit = this.cache.get(key);

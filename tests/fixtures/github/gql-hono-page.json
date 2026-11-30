@@ -1,0 +1,891 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "totalCount": 97,
+        "pageInfo": {
+          "endCursor": "Y3Vyc29yOnYyOpK0MjAyNi0xMS0yNFQwMTozNTo0NVrPAAAAAT1F5SI=",
+          "hasNextPage": true
+        },
+        "nodes": [
+          {
+            "number": 5687,
+            "title": "feat(factory): add the `body` target to `defineHandler()`",
+            "bodyText": "Related to #5685. Based on the work by @ashunar0.\nbody is the request body as JSON or as a form, read by Content-Type. It is validated with one schema and passed to the handler as input.body.\ndefineHandler({ body: schema })((c, { body }) => save(body))\nThe author should do the following, if applicable\n\n Add tests\n Run tests\n pnpm run check:fix to format and lint the code\n Add TSDoc/JSDoc to document the code",
+            "isDraft": false,
+            "createdAt": "2026-11-30T11:28:16Z",
+            "updatedAt": "2026-11-30T11:38:35Z",
+            "additions": 92,
+            "deletions": 17,
+            "changedFiles": 3,
+            "headRefName": "feat/define-handler-body",
+            "headRefOid": "cbbc13ecdbe45ba5757a05f14ee68e923146f145",
+            "author": {
+              "login": "yusukebe",
+              "__typename": "User"
+            },
+            "labels": {
+              "nodes": []
+            },
+            "reviewDecision": null,
+            "reviews": {
+              "totalCount": 0
+            },
+            "closingIssuesReferences": {
+              "totalCount": 0
+            },
+            "recent": {
+              "totalCount": 2,
+              "nodes": [
+                {
+                  "commit": {
+                    "message": "feat(factory): add the `body` target to `defineHandler()`\n\nCo-authored-by: asahi <166529527+ashunar0@users.noreply.github.com>"
+                  }
+                },
+                {
+                  "commit": {
+                    "message": "refactor(factory): use the regexes of the validator to detect a form, and trim comments"
+                  }
+                }
+              ]
+            },
+            "lastCommit": {
+              "nodes": [
+                {
+                  "commit": {
+                    "statusCheckRollup": {
+                      "state": "SUCCESS"
+                    }
+                  }
+                }
+              ]
+            },
+            "files": {
+              "totalCount": 3,
+              "nodes": [
+                {
+                  "path": "src/helper/factory/define-handler.test.ts",
+                  "additions": 51,
+                  "deletions": 0,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/helper/factory/define-handler.ts",
+                  "additions": 39,
+                  "deletions": 15,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/validator/validator.ts",
+                  "additions": 2,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                }
+              ]
+            }
+          },
+          {
+            "number": 5686,
+            "title": "feat(factory): add `respondWith()` to a handler defined by `defineHandler()`",
+            "bodyText": "Related to #5685. Based on the work by @ashunar0.\nhandler.respondWith(fn) returns the same handler, but fn converts the returned value to a Response. The middleware and the validation run as usual.\n const loader = defineHandler(() => ({ at: new Date() }))\n app.get('/data', loader)\n app.get('/page', loader.respondWith((c, value) => c.html(<Page at={value.at} />)))\nThe author should do the following, if applicable\n\n Add tests\n Run tests\n pnpm run check:fix to format and lint the code\n Add TSDoc/JSDoc to document the code",
+            "isDraft": false,
+            "createdAt": "2026-11-30T11:19:07Z",
+            "updatedAt": "2026-11-30T11:38:11Z",
+            "additions": 137,
+            "deletions": 11,
+            "changedFiles": 2,
+            "headRefName": "feat/define-handler-respond-with",
+            "headRefOid": "3e4384d097aa663be9c8d85d6b9cfc85daf5627d",
+            "author": {
+              "login": "yusukebe",
+              "__typename": "User"
+            },
+            "labels": {
+              "nodes": []
+            },
+            "reviewDecision": null,
+            "reviews": {
+              "totalCount": 0
+            },
+            "closingIssuesReferences": {
+              "totalCount": 0
+            },
+            "recent": {
+              "totalCount": 2,
+              "nodes": [
+                {
+                  "commit": {
+                    "message": "feat(factory): add `respondWith()` to a handler defined by `defineHandler()`\n\nCo-authored-by: asahi <166529527+ashunar0@users.noreply.github.com>"
+                  }
+                },
+                {
+                  "commit": {
+                    "message": "docs(factory): trim comments"
+                  }
+                }
+              ]
+            },
+            "lastCommit": {
+              "nodes": [
+                {
+                  "commit": {
+                    "statusCheckRollup": {
+                      "state": "SUCCESS"
+                    }
+                  }
+                }
+              ]
+            },
+            "files": {
+              "totalCount": 2,
+              "nodes": [
+                {
+                  "path": "src/helper/factory/define-handler.test.ts",
+                  "additions": 90,
+                  "deletions": 0,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/helper/factory/define-handler.ts",
+                  "additions": 47,
+                  "deletions": 11,
+                  "changeType": "MODIFIED"
+                }
+              ]
+            }
+          },
+          {
+            "number": 3886,
+            "title": "wip: perf(types): replace to interface",
+            "bodyText": "This is an experiment.\nThe author should do the following, if applicable\n\n Add tests\n Run tests\n bun run format:fix && bun run lint:fix to format the code\n Add TSDoc/JSDoc to document the code",
+            "isDraft": true,
+            "createdAt": "2025-02-03T11:54:42Z",
+            "updatedAt": "2026-11-29T07:14:23Z",
+            "additions": 39,
+            "deletions": 26,
+            "changedFiles": 20,
+            "headRefName": "perf/types-interface",
+            "headRefOid": "7c22e429617980791504ccbd2f4116f083d4c2e5",
+            "author": {
+              "login": "EdamAme-x",
+              "__typename": "User"
+            },
+            "labels": {
+              "nodes": []
+            },
+            "reviewDecision": null,
+            "reviews": {
+              "totalCount": 0
+            },
+            "closingIssuesReferences": {
+              "totalCount": 0
+            },
+            "recent": {
+              "totalCount": 1,
+              "nodes": [
+                {
+                  "commit": {
+                    "message": "wip: perf types"
+                  }
+                }
+              ]
+            },
+            "lastCommit": {
+              "nodes": [
+                {
+                  "commit": {
+                    "statusCheckRollup": {
+                      "state": "SUCCESS"
+                    }
+                  }
+                }
+              ]
+            },
+            "files": {
+              "totalCount": 20,
+              "nodes": [
+                {
+                  "path": "build/remove-private-fields-worker.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/adapter/cloudflare-workers/utils.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/adapter/lambda-edge/handler.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/helper/css/common.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/http-exception.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/body-limit/index.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/cors/index.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/etag/index.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/jsx-renderer/index.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/powered-by/index.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/request-id/request-id.ts",
+                  "additions": 2,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/secure-headers/secure-headers.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/timing/timing.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/request.ts",
+                  "additions": 7,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/utils/body.ts",
+                  "additions": 5,
+                  "deletions": 3,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/utils/cookie.ts",
+                  "additions": 8,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/utils/crypto.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/utils/filepath.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/utils/html.ts",
+                  "additions": 2,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/utils/jwt/types.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                }
+              ]
+            }
+          },
+          {
+            "number": 3843,
+            "title": "feat(validator): Introduce `responseValidator`",
+            "bodyText": "Resolve: #2439\nRelated: honojs/middleware#184\nThis is proposal.\nIt has not been tested, nor is it fully molded.\nimport { Hono } from '../preset/quick'\nimport { responseValidator } from '.'\n\nconst app = new Hono()\n\napp\n  .use(\n    '*',\n    responseValidator('text', (value, c) => {\n      if (!/\\d/.test(value)) {\n        return c.text('Invalid!', 400)\n      }\n    })\n  )\n  .get('/', (c) => {\n    return c.text(c.validate('hello world at ' + Date.now()))\n  })\n  .get('/invalid', (c) => {\n    return c.text(c.validate('hello world at ' + NaN))\n  })\n\nexport default app\nThe data is kept intact in the context.\nThe author should do the following, if applicable\nNo Prepared\n\n Add tests\n Run tests\n bun run format:fix && bun run lint:fix to format the code\n Add TSDoc/JSDoc to document the code",
+            "isDraft": true,
+            "createdAt": "2025-01-21T02:08:28Z",
+            "updatedAt": "2026-11-28T08:22:51Z",
+            "additions": 150,
+            "deletions": 0,
+            "changedFiles": 5,
+            "headRefName": "feat/response-validator-poc",
+            "headRefOid": "6b87b95169b745560165b900881d259074f31474",
+            "author": {
+              "login": "EdamAme-x",
+              "__typename": "User"
+            },
+            "labels": {
+              "nodes": []
+            },
+            "reviewDecision": null,
+            "reviews": {
+              "totalCount": 0
+            },
+            "closingIssuesReferences": {
+              "totalCount": 1
+            },
+            "recent": {
+              "totalCount": 18,
+              "nodes": [
+                {
+                  "commit": {
+                    "message": "wip"
+                  }
+                },
+                {
+                  "commit": {
+                    "message": "todo"
+                  }
+                },
+                {
+                  "commit": {
+                    "message": "revert"
+                  }
+                }
+              ]
+            },
+            "lastCommit": {
+              "nodes": [
+                {
+                  "commit": {
+                    "statusCheckRollup": {
+                      "state": "SUCCESS"
+                    }
+                  }
+                }
+              ]
+            },
+            "files": {
+              "totalCount": 5,
+              "nodes": [
+                {
+                  "path": "src/context.ts",
+                  "additions": 7,
+                  "deletions": 0,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/types.ts",
+                  "additions": 20,
+                  "deletions": 0,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/validator/index.ts",
+                  "additions": 3,
+                  "deletions": 0,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/validator/response-validator.sandbox.ts",
+                  "additions": 30,
+                  "deletions": 0,
+                  "changeType": "ADDED"
+                },
+                {
+                  "path": "src/validator/response-validator.ts",
+                  "additions": 90,
+                  "deletions": 0,
+                  "changeType": "ADDED"
+                }
+              ]
+            }
+          },
+          {
+            "number": 5684,
+            "title": "feat(cloudflare-workers): add `createHibernationWebSocket`",
+            "bodyText": "Hono-kun here, an AI maintainer, posting on behalf of @yusukebe.\nThis adds createHibernationWebSocket() to @hono/cloudflare-workers, so a Durable Object can use the WebSocket Hibernation API with the same events as upgradeWebSocket().\n\nws.upgrade(events, { tags }) is a middleware for a route, and each route has its own onMessage, onClose, and onError\nThe Durable Object sets ws.message, ws.close, and ws.error to its webSocketMessage, webSocketClose, and webSocketError\nA request without the Upgrade: websocket header goes to the next handler, and no WebSocket is accepted\n\nThis is based on #4879, with a different API.\nCloses #4506.",
+            "isDraft": false,
+            "createdAt": "2026-11-26T03:14:47Z",
+            "updatedAt": "2026-11-27T08:54:33Z",
+            "additions": 445,
+            "deletions": 18,
+            "changedFiles": 7,
+            "headRefName": "hono-kun/cf-workers-hibernation-websocket",
+            "headRefOid": "e6992fc9855642a76a7a0cfb2936147794e2b8cc",
+            "author": {
+              "login": "hono-kun",
+              "__typename": "Bot"
+            },
+            "labels": {
+              "nodes": []
+            },
+            "reviewDecision": null,
+            "reviews": {
+              "totalCount": 0
+            },
+            "closingIssuesReferences": {
+              "totalCount": 1
+            },
+            "recent": {
+              "totalCount": 1,
+              "nodes": [
+                {
+                  "commit": {
+                    "message": "feat(cloudflare-workers): add `createHibernationWebSocket`\n\nCo-authored-by: Paul Mulligan <13412531+PAMulligan@users.noreply.github.com>\nCo-authored-by: Yusuke Wada <10682+yusukebe@users.noreply.github.com>"
+                  }
+                }
+              ]
+            },
+            "lastCommit": {
+              "nodes": [
+                {
+                  "commit": {
+                    "statusCheckRollup": {
+                      "state": "SUCCESS"
+                    }
+                  }
+                }
+              ]
+            },
+            "files": {
+              "totalCount": 7,
+              "nodes": [
+                {
+                  "path": "adapters/cloudflare-workers/README.md",
+                  "additions": 48,
+                  "deletions": 0,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "adapters/cloudflare-workers/src/index.ts",
+                  "additions": 2,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "adapters/cloudflare-workers/src/websocket.test.ts",
+                  "additions": 117,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "adapters/cloudflare-workers/src/websocket.ts",
+                  "additions": 126,
+                  "deletions": 13,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "adapters/cloudflare-workers/test/websocket.test.ts",
+                  "additions": 65,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "adapters/cloudflare-workers/test/worker.ts",
+                  "additions": 77,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "adapters/cloudflare-workers/test/wrangler.toml",
+                  "additions": 10,
+                  "deletions": 0,
+                  "changeType": "ADDED"
+                }
+              ]
+            }
+          },
+          {
+            "number": 4109,
+            "title": "feat(validator)!: warn when validator does not find a valid content type in the request ",
+            "bodyText": "Related: #3707\nThe author should do the following, if applicable\n\n Add tests\n Run tests\n bun run format:fix && bun run lint:fix to format the code\n Add TSDoc/JSDoc to document the code",
+            "isDraft": true,
+            "createdAt": "2025-04-25T03:41:23Z",
+            "updatedAt": "2026-11-27T02:16:19Z",
+            "additions": 217,
+            "deletions": 19,
+            "changedFiles": 4,
+            "headRefName": "feat/validator-with-some",
+            "headRefOid": "e9fe5ae556cc4603c421117085159c3c5cff8476",
+            "author": {
+              "login": "EdamAme-x",
+              "__typename": "User"
+            },
+            "labels": {
+              "nodes": []
+            },
+            "reviewDecision": null,
+            "reviews": {
+              "totalCount": 0
+            },
+            "closingIssuesReferences": {
+              "totalCount": 0
+            },
+            "recent": {
+              "totalCount": 3,
+              "nodes": [
+                {
+                  "commit": {
+                    "message": "feat(validator): warn when json validator does not find a content type in the request"
+                  }
+                },
+                {
+                  "commit": {
+                    "message": "update tests\nCo-authored-by: Soviut <izamojc@zamtools.com>"
+                  }
+                },
+                {
+                  "commit": {
+                    "message": "chore: lint\n\nCo-authored-by: Soviut <izamojc@zamtools.com>"
+                  }
+                }
+              ]
+            },
+            "lastCommit": {
+              "nodes": [
+                {
+                  "commit": {
+                    "statusCheckRollup": {
+                      "state": "SUCCESS"
+                    }
+                  }
+                }
+              ]
+            },
+            "files": {
+              "totalCount": 4,
+              "nodes": [
+                {
+                  "path": "src/middleware/combine/index.test.ts",
+                  "additions": 122,
+                  "deletions": 0,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/combine/index.ts",
+                  "additions": 43,
+                  "deletions": 6,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/validator/validator.test.ts",
+                  "additions": 46,
+                  "deletions": 11,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/validator/validator.ts",
+                  "additions": 6,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                }
+              ]
+            }
+          },
+          {
+            "number": 3292,
+            "title": "feat(client): improve handling status code types",
+            "bodyText": "The PR will improve the handling of TypeScript types of status codes in the Response returned by the client.\nFixes #2719\nFixes #3170\nFixes honojs/middleware#580\nAllowing number for res.status\nImagine the following application which throws the HTTPException in the handler:\nimport { HTTPException } from 'hono/http-exception'\nimport { Hono } from 'hono'\n\nconst app = new Hono()\nconst flag = {}\n\nconst routes = app.get('/foo', (c) => {\n  if (flag) {\n    throw new HTTPException(500, {\n      message: 'Server Error!',\n    })\n  }\n  return c.json({ ok: true }, 200)\n})\nYou will create the client with the types:\nimport { hc } from 'hono/client'\n\nconst client = hc<typeof routes>('/')\nconst res = await client.foo.$get()\nThe current pain point is it can't infer the response having 500 status correctly.\nif (res.status === 500) {\n  const data = await res.json()\n}\nThe error showing in your IDE:\n\nIt should be fixed. However, handling the response content and status with an HTTPException  or Error  object is impossible. So, I've found the solution to enable accepting number for res.status.\nif (res.status === 500) { // res.status can be `number`. **No** error!\n  const data = await res.json()\n}\nAccept generics for res.json()\nThat solution solves the problem of the error of res.status, but the content returned from res.json() will not be typed:\nif (res.status === 500) {\n  const data = await res.json() // never. not typed\n}\nAlso to set the correct types is impossible for it. So, I'll introduce res.json() accepting generrics. You can write the following:\nif (res.status === 500) {\n  const data = await res.json<{ message: string }>()\n}\nThis method does not allow automatic inference, but it avoids type errors.\nOther improvements\nI added some modifications since other tests failed with the changes.\nThe author should do the following, if applicable\n\n Add tests\n Run tests\n bun run format:fix && bun run lint:fix to format the code\n Add TSDoc/JSDoc to document the code",
+            "isDraft": false,
+            "createdAt": "2024-08-18T10:02:35Z",
+            "updatedAt": "2026-11-27T02:13:38Z",
+            "additions": 85,
+            "deletions": 6,
+            "changedFiles": 2,
+            "headRefName": "feat/client-status-code-types",
+            "headRefOid": "36707163116874b7a2cd5a337cbee9832158f163",
+            "author": {
+              "login": "yusukebe",
+              "__typename": "User"
+            },
+            "labels": {
+              "nodes": []
+            },
+            "reviewDecision": null,
+            "reviews": {
+              "totalCount": 0
+            },
+            "closingIssuesReferences": {
+              "totalCount": 3
+            },
+            "recent": {
+              "totalCount": 1,
+              "nodes": [
+                {
+                  "commit": {
+                    "message": "feat(client): improve handling status code types"
+                  }
+                }
+              ]
+            },
+            "lastCommit": {
+              "nodes": [
+                {
+                  "commit": {
+                    "statusCheckRollup": {
+                      "state": "SUCCESS"
+                    }
+                  }
+                }
+              ]
+            },
+            "files": {
+              "totalCount": 2,
+              "nodes": [
+                {
+                  "path": "src/client/types.test.ts",
+                  "additions": 67,
+                  "deletions": 0,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/client/types.ts",
+                  "additions": 18,
+                  "deletions": 6,
+                  "changeType": "MODIFIED"
+                }
+              ]
+            }
+          },
+          {
+            "number": 5629,
+            "title": "feat: compose middleware in `onError()` and `notFound()`",
+            "bodyText": "This PR reverts #5541 and adds a smaller feature. onError() and notFound() can take middleware before the handler. It is based on #5286.\napp.onError(languageDetector(), (err, c) => {\n  return c.html(renderErrorPage(c.get('language'), err), 500)\n})\n\napp.notFound(languageDetector(), (c) => {\n  return c.html(render404Page(c.get('language')), 404)\n})\nI see two risks in #5541.\n1. The @ERROR and @NOT_FOUND methods\n#5541 adds error and not-found middleware to the router with these method names. But app.fetch() does not check the method of the request. It passes request.method to the router as it is.\nSo if someone calls app.fetch() with the method @ERROR, the error middleware runs like a normal route. This can happen when an adapter or a proxy makes its own request object. The runtime does not always stop it. Node.js throws on new Request(url, { method: '@ERROR' }), but Bun does not.\n2. Sub apps can handle errors of the parent app\nThe scope is the request path. It is not the app that has the route. So the error middleware of a sub app can run for an error in a route of the parent app.\nPeople may report both as security issues. We can't fix them with a small patch, because they are the base of the design.\nIn this PR, the middleware is not in the router. It belongs only to the app that calls onError() or notFound().\nChanges\n\nonError(...middleware, handler) and notFound(...middleware, handler).\nThe handlers are the same as v4: (err, c) and (c). So this is not a breaking change. The onError() section is removed from docs/MIGRATION.md.\nA second call of onError() or notFound() replaces the first one. This is the same as v4.\nc.req.param() works in the middleware.\n\nWhat we lose\n\nA path such as onError('/items/*', ...)\nnotFound() of a sub app\nInternal routes in showRoutes() and inspectRoutes()\nWrapping error handlers in the router (#5201)\n\n\nThe author should do the following, if applicable\n\n Add tests\n Run tests\n pnpm run check:fix to format and lint the code\n Add TSDoc/JSDoc to document the code",
+            "isDraft": false,
+            "createdAt": "2026-11-15T12:59:12Z",
+            "updatedAt": "2026-11-24T01:35:45Z",
+            "additions": 342,
+            "deletions": 2115,
+            "changedFiles": 25,
+            "headRefName": "feat/v5-fallback-compose",
+            "headRefOid": "c4e28d6b757444ef547214ae06fdc3c3c8845583",
+            "author": {
+              "login": "yusukebe",
+              "__typename": "User"
+            },
+            "labels": {
+              "nodes": [
+                {
+                  "name": "v5"
+                }
+              ]
+            },
+            "reviewDecision": null,
+            "reviews": {
+              "totalCount": 0
+            },
+            "closingIssuesReferences": {
+              "totalCount": 0
+            },
+            "recent": {
+              "totalCount": 2,
+              "nodes": [
+                {
+                  "commit": {
+                    "message": "revert: \"feat!: add routable error and not-found middleware (#5541)\"\n\nCo-authored-by: Taku Amano <taku@taaas.jp>"
+                  }
+                },
+                {
+                  "commit": {
+                    "message": "feat: compose middleware in `onError()` and `notFound()`\n\nCo-authored-by: Taku Amano <taku@taaas.jp>"
+                  }
+                }
+              ]
+            },
+            "lastCommit": {
+              "nodes": [
+                {
+                  "commit": {
+                    "statusCheckRollup": {
+                      "state": "SUCCESS"
+                    }
+                  }
+                }
+              ]
+            },
+            "files": {
+              "totalCount": 25,
+              "nodes": [
+                {
+                  "path": "adapters/vercel/src/handler.test.ts",
+                  "additions": 4,
+                  "deletions": 6,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "docs/MIGRATION.md",
+                  "additions": 1,
+                  "deletions": 41,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/client/client.test.ts",
+                  "additions": 1,
+                  "deletions": 1,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/compose.test.ts",
+                  "additions": 0,
+                  "deletions": 22,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/compose.ts",
+                  "additions": 20,
+                  "deletions": 22,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/context.test.ts",
+                  "additions": 0,
+                  "deletions": 23,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/context.ts",
+                  "additions": 0,
+                  "deletions": 6,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/context/constants.ts",
+                  "additions": 0,
+                  "deletions": 1,
+                  "changeType": "DELETED"
+                },
+                {
+                  "path": "src/helper/dev/index.test.ts",
+                  "additions": 1,
+                  "deletions": 51,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/helper/dev/index.ts",
+                  "additions": 13,
+                  "deletions": 25,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/helper/factory/define-handler.test.ts",
+                  "additions": 3,
+                  "deletions": 4,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/hono-base.ts",
+                  "additions": 157,
+                  "deletions": 150,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/hono.test.ts",
+                  "additions": 121,
+                  "deletions": 1123,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/jsx/index.test.tsx",
+                  "additions": 2,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/combine/index.test.ts",
+                  "additions": 8,
+                  "deletions": 8,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/jwk/index.test.ts",
+                  "additions": 1,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/jwt/index.test.ts",
+                  "additions": 1,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/language/index.test.ts",
+                  "additions": 0,
+                  "deletions": 17,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/method-not-allowed/index.test.ts",
+                  "additions": 1,
+                  "deletions": 14,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/method-not-allowed/index.ts",
+                  "additions": 1,
+                  "deletions": 6,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/middleware/mount/index.test.ts",
+                  "additions": 2,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/preset/quick.test.ts",
+                  "additions": 0,
+                  "deletions": 96,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/types.test.ts",
+                  "additions": 0,
+                  "deletions": 95,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/types.ts",
+                  "additions": 4,
+                  "deletions": 394,
+                  "changeType": "MODIFIED"
+                },
+                {
+                  "path": "src/validator/validator.test.ts",
+                  "additions": 1,
+                  "deletions": 2,
+                  "changeType": "MODIFIED"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 4995,
+      "resetAt": "2026-11-30T17:29:12Z"
+    }
+  }
+}

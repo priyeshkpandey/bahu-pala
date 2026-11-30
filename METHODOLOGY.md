@@ -43,3 +43,15 @@ Per-file risk = `min(10, changed lines / 50)` + 3 per sensitive category + 2 if 
 - Typosquat comparison uses a small bundled list of popular package names (edit distance 1); it is not exhaustive.
 - Heuristics produce false positives and misses. Findings show evidence and "what to verify" so a human can decide. The score prioritizes review effort; it is not a verdict on quality.
 - AI-authorship signals are informational and are not penalized.
+
+## Repo mode: triage of open pull requests
+
+Pasting a repository URL scans its open pull requests (most recently updated first, at most **200**; 50 per GitHub GraphQL page). Each row gets a **triage score (metadata only)**.
+
+- Only checks that work without diff patches run: C1 size and spread (from file lists), C2 test files vs source files (from paths), C6 sensitive paths, C9 manifest/lockfile pairs, C10 AI signals, C11 hygiene (description, linked issue, commit count) and C12 noise. Checks that need the diff (C3 test weakening, C4 dependency lookups, C5 secrets, C7 workflow contents, C8 dangerous patterns) are **skipped, not scored as zero**. Same weights and bands as the full analysis.
+- Because secrets and non-existent dependencies cannot be seen from metadata, a low triage score is **not** a clean bill of health. The UI says so on every scan.
+- **Queue priority** = triage score + 0.5 per day without any review (capped at 30 days), for non-draft PRs only. The default sort is priority.
+- Flags shown per row: no tests, sensitive path, deps changed, no lockfile, CI changed, CI failing, draft, 100+ files (size is a lower bound).
+- Dependency bots (Dependabot, Renovate) are labelled and hidden by default; they are never counted as AI-assisted. Drafts are hidden by default.
+- The top 10 rows by priority (excluding dependency bots and drafts) are automatically deep-analyzed with the standard engine; any other row can be analyzed on click.
+- A repository scan is reused for 10 minutes. Shared snapshots (`/s/<id>`) are unlisted, read-only, not indexed, and expire after 7 days. Triage rows never feed public statistics.

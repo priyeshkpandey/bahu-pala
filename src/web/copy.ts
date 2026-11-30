@@ -1,11 +1,15 @@
 // All marketing/UI copy in one place (editable without touching views).
 export const COPY = {
   heroTitle: 'Know where to look first in any pull request',
+  detectedPr: 'Pull request detected: full risk report',
+  detectedRepo: 'Repository detected: review queue of open pull requests',
   heroSub:
     'Paste a public GitHub PR link. Get a ranked review plan and hard evidence: invented dependencies, leaked secrets, weakened tests. Deterministic checks, no AI judging your PR.',
-  inputLabel: 'Public GitHub pull request URL',
-  inputPlaceholder: 'https://github.com/owner/repo/pull/123',
+  inputLabel: 'Public GitHub pull request or repository URL',
+  inputPlaceholder: 'https://github.com/owner/repo/pull/123 or https://github.com/owner/repo',
   submit: 'Analyze',
+  triageNote:
+    'Triage score (metadata only). Secrets and non-existent dependencies are only detectable in a deep analysis, so a low triage score is not a clean bill of health.',
   examplesLabel: 'Try an example',
   privacy: 'We do not store your code. Only derived findings, with secrets masked.',
   aiNote:
@@ -40,6 +44,22 @@ export const ERROR_COPY: Record<string, { title: string; body: string }> = {
   REPORT_NOT_FOUND: {
     title: 'Report not found',
     body: 'This report link does not exist (or has expired). Analyze the pull request again.',
+  },
+  NOT_A_REPO: {
+    title: 'That is not a repository URL',
+    body: 'Paste a link like https://github.com/owner/repo to scan its open pull requests.',
+  },
+  TOO_MANY_SCANS: {
+    title: 'Scan limit reached',
+    body: 'Repository scans are limited to a few every 10 minutes. Try again shortly; scans of the same repo are reused for 10 minutes.',
+  },
+  SCAN_BUDGET_LOW: {
+    title: 'Scans are paused for now',
+    body: 'The shared GitHub quota is low. Try again in a while; single pull request analysis still works.',
+  },
+  INVALID_CURSOR: {
+    title: 'That page link is no longer valid',
+    body: 'Rescan the repository to continue.',
   },
   NETWORK: { title: 'Connection problem', body: 'Check your connection and try again.' },
 };

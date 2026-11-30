@@ -1,6 +1,7 @@
+import { parseGithubUrl } from '../../core/parse-url.ts';
 import { COPY } from '../copy.ts';
 import { clear, el, icon } from '../dom.ts';
-import { EXAMPLES } from '../examples.ts';
+import { EXAMPLES, REPO_EXAMPLES } from '../examples.ts';
 import { track } from '../telemetry/track.ts';
 
 export interface HomeHandlers {
@@ -26,6 +27,10 @@ export function renderHome(
       required: '',
     },
   });
+  const hint = el('div', {
+    class: 'form-hint text-start mt-1 text-secondary small',
+    attrs: { 'aria-live': 'polite' },
+  });
   const form = el(
     'form',
     {
@@ -39,7 +44,7 @@ export function renderHome(
         },
       },
     },
-    el('div', { class: 'col-12 col-md-8' }, input),
+    el('div', { class: 'col-12 col-md-8' }, input, hint),
     el(
       'div',
       { class: 'col-12 col-md-auto' },
@@ -51,6 +56,16 @@ export function renderHome(
       ),
     ),
   );
+  input.addEventListener('input', () => {
+    const p = parseGithubUrl(input.value);
+    hint.textContent = !input.value.trim()
+      ? ''
+      : p.ok
+        ? p.kind === 'pr'
+          ? COPY.detectedPr
+          : COPY.detectedRepo
+        : '';
+  });
   input.addEventListener('focus', () => track('url_input_focus'), { once: true });
 
   root.append(
@@ -87,6 +102,26 @@ export function renderHome(
           }),
         ]),
       ),
+      el(
+        'div',
+        { class: 'mt-2 text-secondary small' },
+        'Or scan a repository: ',
+        ...REPO_EXAMPLES.flatMap((ex, i) => [
+          i > 0 && ' · ',
+          el('a', {
+            class: 'link-secondary',
+            text: ex.label,
+            attrs: { href: ex.url, title: ex.url },
+            on: {
+              click: (e) => {
+                e.preventDefault();
+                track('example_pr_click', { index: 10 + i });
+                h.onSubmit(ex.url, 'example');
+              },
+            },
+          }),
+        ]),
+      ),
       el('p', { class: 'mt-4 text-secondary small', text: COPY.privacy }),
     ),
     el('div', { class: 'stats-slot', attrs: { id: 'stats-slot', 'aria-hidden': 'true' } }),
@@ -94,14 +129,18 @@ export function renderHome(
   input.focus();
 }
 
-export function renderLoading(root: HTMLElement, url: string): void {
+export function renderLoading(
+  root: HTMLElement,
+  url: string,
+  title = 'Reading the pull request…',
+): void {
   clear(root);
   root.append(
     el(
       'div',
       { class: 'text-center py-6 mx-auto', attrs: { style: 'max-width: 36rem; padding: 4rem 0' } },
       el('div', { class: 'spinner-border text-primary mb-3', attrs: { role: 'status' } }),
-      el('h2', { class: 'h3', text: 'Reading the pull request…' }),
+      el('h2', { class: 'h3', text: title }),
       el('p', { class: 'text-secondary break-path', text: url }),
       el('p', {
         class: 'text-secondary small',

@@ -3,6 +3,7 @@ import { MemoryAnalytics } from '../../src/server/analytics/memory.ts';
 import { createApp } from '../../src/server/app.ts';
 import type { Deps } from '../../src/server/deps.ts';
 import { createGithubClient } from '../../src/server/integrations/github.ts';
+import { createGraphqlClient } from '../../src/server/integrations/github-graphql.ts';
 import { createRegistryClient } from '../../src/server/integrations/registries.ts';
 import { MetricsService } from '../../src/server/metrics/service.ts';
 import type { EventSink } from '../../src/server/metrics/sink.ts';
@@ -19,6 +20,8 @@ export interface FakeNet {
   /** path (after api.github.com) -> response; function form for dynamic replies */
   github: Map<string, (req: { ifNoneMatch?: string }) => Response>;
   registry: Map<string, () => Response | Promise<Response>>;
+  /** Handler for POST /graphql; receives the query variables. */
+  gql?: (vars: { owner: string; name: string; cursor: string | null; first: number }) => Response;
   fetch: typeof fetch;
 }
 
@@ -40,6 +43,10 @@ export function fakeNet(): FakeNet {
     fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       net.calls.push(url.host + url.pathname + url.search);
+      if (url.host === 'api.github.com' && url.pathname === '/graphql') {
+        const vars = JSON.parse(String((init as RequestInit).body)).variables;
+        return net.gql ? net.gql(vars) : json({ message: 'no gql handler' }, { status: 500 });
+      }
       if (url.host === 'api.github.com') {
         const h = net.github.get(url.pathname + url.search);
         if (!h) return json({ message: 'Not Found' }, { status: 404 });
@@ -100,6 +107,14 @@ export function makeDeps(
     state: {},
     analytics: new MemoryAnalytics(),
     github: createGithubClient({ token: 'test-token', store, fetchImpl: net.fetch }),
+    graphql: createGraphqlClient({
+      token: 'test-token',
+      fetchImpl: net.fetch,
+      onRateLimit: (n) => {
+        deps.state.graphqlRemaining = n;
+        deps.state.graphqlAt = clock.t;
+      },
+    }),
     registry: createRegistryClient({ store, fetchImpl: net.fetch, now: () => clock.t }),
     now: () => clock.t,
   };

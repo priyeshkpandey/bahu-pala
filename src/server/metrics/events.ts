@@ -48,6 +48,22 @@ export const CLIENT_EVENTS = {
     ttfb: n.optional(),
   }),
   client_error: z.object({ hash: s(16), frame: s(160), kind: s(20) }),
+  repo_scan_submit: z.object({ source: s(20) }),
+  repo_scan_result: z.object({
+    ok: b,
+    ms: n.optional(),
+    code: s(40).optional(),
+    truncated: b.optional(),
+    cached: b.optional(),
+  }),
+  queue_filter_change: z.object({ filter: s(30), value: z.union([s(30), b]) }),
+  queue_sort: z.object({ key: s(20) }),
+  queue_row_expand: z.object({}),
+  queue_row_click: z.object({}),
+  deep_analyze_click: z.object({ source: z.enum(['auto', 'manual']) }),
+  queue_export: z.object({ format: s(10) }),
+  scan_share: z.object({}),
+  load_more: z.object({ page: n }),
   metrics_dropped: z.object({ count: n }),
 } as const;
 

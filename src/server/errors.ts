@@ -9,7 +9,8 @@ export type ErrorCode =
   | 'GITHUB_RATE_LIMITED'
   | 'SCAN_BUDGET_LOW'
   | 'UPSTREAM_ERROR'
-  | 'INVALID_EVENTS';
+  | 'INVALID_EVENTS'
+  | 'INVALID_CURSOR';
 
 const STATUS: Record<ErrorCode, 400 | 404 | 429 | 502 | 503> = {
   INVALID_URL: 400,
@@ -23,6 +24,7 @@ const STATUS: Record<ErrorCode, 400 | 404 | 429 | 502 | 503> = {
   SCAN_BUDGET_LOW: 503,
   UPSTREAM_ERROR: 502,
   INVALID_EVENTS: 400,
+  INVALID_CURSOR: 400,
 };
 
 /** Error with a stable public code. The message is safe to show to users; never include secrets. */

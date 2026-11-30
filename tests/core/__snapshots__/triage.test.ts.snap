@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`queue exports > Markdown escapes titles and labels triage as metadata-only 1`] = `
+"## Review queue for honojs/hono
+
+Triage score (metadata only). Secrets and non-existent dependencies are only detectable in a deep analysis, so a low score is not a clean bill of health. Showing 2 of 97 open PRs.
+
+| # | PR | Triage | Flags | Size |
+|---|---|---|---|---|
+| 1 | [#1](https://github.com/honojs/hono/pull/1) =HYPERLINK("http://x","y"), \\*\\*bold\\*\\* \\[l\\](u) \\<b\\> | Low (0) | - | +92 -17 |
+| 2 | [#5686](https://github.com/honojs/hono/pull/5686) feat(factory): add \\\`respondWith()\\\` to a handler defined by \\\`defineHandler()\\\` | Low (0) | - | +137 -11 |
+"
+`;

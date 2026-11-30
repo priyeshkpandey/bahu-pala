@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Firestore } from '@google-cloud/firestore';
-import type { AuditEntry, Flags, Store } from './store.ts';
+import type { AuditEntry, Flags, ScanDoc, Store } from './store.ts';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 /** Cache keys are namespaced by prefix: `gh:` -> ghCache, `reg:` -> registryCache. */
@@ -35,6 +35,29 @@ export class FirestoreStore implements Store {
       .set({ id, key_prefix: key.slice(0, 80), created_at: new Date() });
   }
 
+  async getScan(id: string) {
+    const d = (await this.db.collection('scans').doc(id).get()).data();
+    if (!d) return undefined;
+    const expireAt = d.expire_at?.toDate?.()?.getTime?.() ?? 0;
+    if (expireAt < Date.now()) return undefined;
+    return { ...(d as Omit<ScanDoc, 'expire_at'>), expire_at: expireAt } as ScanDoc;
+  }
+  async putScan(id: string, scan: ScanDoc) {
+    await this.db
+      .collection('scans')
+      .doc(id)
+      .set({ ...scan, expire_at: new Date(scan.expire_at) });
+  }
+  async getScanKey(key: string) {
+    const d = (await this.db.collection('scanKeys').doc(sha(key)).get()).data();
+    return d ? { scan_id: String(d.scan_id), created_at: Number(d.created_at) } : undefined;
+  }
+  async putScanKey(key: string, value: { scan_id: string; created_at: number }) {
+    await this.db
+      .collection('scanKeys')
+      .doc(sha(key))
+      .set({ ...value, expire_at: new Date(value.created_at + 600_000) });
+  }
   async getCache(key: string) {
     const snap = await this.db.collection(cacheCollection(key)).doc(sha(key)).get();
     const d = snap.data();

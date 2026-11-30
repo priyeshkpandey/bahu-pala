@@ -9,6 +9,8 @@ import { ApiError } from './errors.ts';
 import { analyzeSuccessProps, Collector } from './metrics/collector.ts';
 import { ipHash, TokenBucketLimiter } from './ratelimit.ts';
 import { analyzeUrl, loadReport } from './routes/analyze.ts';
+import type { ScanInfo } from './routes/repo.ts';
+import { getSnapshot, nextPage, scanSuccessProps, startScan } from './routes/repo.ts';
 
 const WEB_DIR = 'dist/web';
 const MAX_EV_BYTES = 32 * 1024;
@@ -57,6 +59,7 @@ export function createApp(deps: Deps): Hono {
   const app = new Hono();
   const general = new TokenBucketLimiter(120, 60_000, deps.now);
   const analyses = new TokenBucketLimiter(30, 600_000, deps.now);
+  const scans = new TokenBucketLimiter(6, 600_000, deps.now);
   const who = (c: Context) => ipHash(clientIp(c), deps.now(), env.ipHashPepper);
 
   app.use('*', async (c, next) => {
@@ -172,6 +175,65 @@ export function createApp(deps: Deps): Hono {
     if (status === 400) throw new ApiError('INVALID_EVENTS', 'Invalid event batch.');
     return c.body(null, 204);
   });
+
+  app.post('/api/repo/scan', async (c) => {
+    const synthetic = deps.metrics.isSynthetic(c.req.raw.headers);
+    const r = scans.take(who(c));
+    if (!r.ok) {
+      after(() => deps.metrics.emit('rate_limited', { scope: 'scan' }, { synthetic }));
+      throw new ApiError(
+        'TOO_MANY_SCANS',
+        'Scan limit reached. Try again in a few minutes.',
+        r.retryAfterSec,
+      );
+    }
+    return scanRoute(c, synthetic, async (info) =>
+      startScan(deps, await c.req.json().catch(() => ({})), info),
+    );
+  });
+
+  app.get('/api/repo/scan/:id', async (c) => {
+    const synthetic = deps.metrics.isSynthetic(c.req.raw.headers);
+    return scanRoute(c, synthetic, (info) =>
+      nextPage(deps, c.req.param('id'), c.req.query('cursor'), info),
+    );
+  });
+
+  app.get('/api/repo/snapshot/:id', async (c) => {
+    c.header('X-Robots-Tag', 'noindex, nofollow');
+    return c.json(await getSnapshot(deps, c.req.param('id')));
+  });
+
+  async function scanRoute(
+    c: Context,
+    synthetic: boolean,
+    run: (info: ScanInfo) => Promise<unknown>,
+  ) {
+    const t0 = performance.now();
+    const info: ScanInfo = { cost: 0, remaining: null, page: 0, cacheHit: false };
+    try {
+      const result = await run(info);
+      const response = c.json(result);
+      after(() => {
+        if (info.scan)
+          deps.metrics.emit(
+            'repo_scan_success',
+            scanSuccessProps(info.scan, info, Math.round(performance.now() - t0)),
+            { synthetic },
+          );
+      });
+      return response;
+    } catch (e) {
+      after(() =>
+        deps.metrics.emit(
+          'repo_scan_error',
+          { code: e instanceof ApiError ? e.code : 'UPSTREAM_ERROR' },
+          { synthetic },
+        ),
+      );
+      throw e;
+    }
+  }
 
   app.get('/api/report/:id', async (c) => c.json(await loadReport(deps, c.req.param('id'))));
 

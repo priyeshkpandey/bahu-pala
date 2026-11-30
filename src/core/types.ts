@@ -49,6 +49,8 @@ export interface PrInput {
   commits: PrCommit[];
   /** True when the file list was truncated (more than the fetched limit). */
   partial?: boolean;
+  /** Real commit count when `commits` holds only the most recent few (triage mode). */
+  commitCount?: number;
 }
 
 export interface Finding {
@@ -128,4 +130,40 @@ export interface Report {
   partial: boolean;
   stats: { files: number; additions: number; deletions: number; effectiveLoc: number };
   checksFired: CheckId[];
+}
+
+export type TriageFlag =
+  | 'no_tests'
+  | 'sensitive_path'
+  | 'deps_changed'
+  | 'ci_changed'
+  | 'ci_failing'
+  | 'draft'
+  | 'many_files'
+  | 'no_lockfile';
+
+/** One row of the repo review queue. Metadata-only; never a verdict. */
+export interface TriageRow {
+  number: number;
+  /** <= 120 chars. Untrusted text: render with textContent only. */
+  title: string;
+  author: { login: string; type: string };
+  isDraft: boolean;
+  createdAt: string;
+  updatedAt: string;
+  filesTotal: number;
+  additions: number;
+  deletions: number;
+  headSha: string;
+  triageScore: number;
+  triageBand: Band;
+  flags: TriageFlag[];
+  /** Up to 3 templated reasons. */
+  reasons: string[];
+  ciState: 'success' | 'failure' | 'pending' | 'none';
+  reviewState: 'none' | 'approved' | 'changes_requested' | 'review_required' | 'commented';
+  aiSignal: boolean;
+  depBot: boolean;
+  priority: number;
+  confidence: 'metadata';
 }
