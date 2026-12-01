@@ -33,19 +33,23 @@ tests/        core, server, fixtures
 ```
 Full layout, schemas, API: `02_IMPLEMENTATION_PLAN.md` §2–§5c.
 
-## 4. Commands  <!-- Phase 0 fills in exact commands; keep accurate -->
+## 4. Commands
 
-| Task                                        | Command                                                                         |
-| ------------------------------------------- | ------------------------------------------------------------------------------- |
-| Dev (API :8787 memory storage + Vite :5180) | `npm run dev`                                                                   |
-| API only                                    | `npm run dev:server`                                                            |
-| Production build                            | `npm run build` then `npm start`                                                |
-| Lint / typecheck / test                     | `npm run lint && npm run typecheck && npm test`                                 |
-| Bundle budgets (after build)                | `npm run size-check`                                                            |
-| Seed demo data                              | `npm run seed` _(added in Phase 5)_                                             |
-| Build container                             | `docker build -t bahu-pala .`                                                   |
-| Deploy                                      | merge to `main` → `.github/workflows/deploy.yml` (Workload Identity Federation) |
-| Smoke test prod                             | `scripts/smoke.sh <url>`                                                        |
+| Task                                                                                             | Command                                                                         |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Dev (API :8787 memory storage + Vite :5180)                                                      | `npm run dev`                                                                   |
+| API only                                                                                         | `npm run dev:server`                                                            |
+| Production build (public + admin bundles + server)                                               | `npm run build` then `npm start`                                                |
+| Lint / typecheck / unit+integration tests                                                        | `npm run lint && npm run typecheck && npm test`                                 |
+| Bundle budgets (after build)                                                                     | `npm run size-check`                                                            |
+| E2E (Playwright + axe; light/dark/mobile; needs `npm run build`, `.env` token, installed Chrome) | `npm run e2e` (`E2E_BASE_URL` to target another host)                           |
+| Load test + event-loss check vs a deployed URL                                                   | `SMOKE_SECRET=… npm run loadtest -- <url> 50 30`                                |
+| Dry-run every BigQuery query                                                                     | `npm run validate-queries`                                                      |
+| Dependency licenses / vulnerabilities                                                            | `npm run license-check` / `npm audit`                                           |
+| Regenerate icon sprite / OG image                                                                | `npm run icons` / `npm run og`                                                  |
+| Seed synthetic events (`--gcp` publishes)                                                        | `npm run seed`                                                                  |
+| Smoke test a deployment                                                                          | `scripts/smoke.sh <url> [--bq]`                                                 |
+| Deploy                                                                                           | merge to `main` → `.github/workflows/deploy.yml` (Workload Identity Federation) |
 
 ## 5. Hard rules (never violate; details in BUILD_PROMPT §2–§3)
 
@@ -110,6 +114,7 @@ Full layout, schemas, API: `02_IMPLEMENTATION_PLAN.md` §2–§5c.
 - **Reviewer comparison (Phase 5b):** `src/core/compare/` (`bots.ts` registry from real logins, `adapters.ts` per-product parsers, `normalize.ts` (the ONLY place comment text is read; outputs derived fields), `taxonomy.ts` (category rules + check mapping), `match.ts`, `quadrants.ts`). Server: `routes/compare.ts#maybeCompare` runs after the analyze response (via `after()`), only when `comments + review_comments > 0` and the stored `comparison.comment_count` differs; writes `review_items` rows to the `review-items` topic, merges `comparison` into `reports/{id}`, emits `review_compare_computed`. **Never cache responses carrying diffs or comment text:** `integrations/github.ts#cacheable` excludes `/files`, `/comments`, `/reviews` (this also fixed a Phase 2 violation where `/files` patches were cached in Firestore). Real fixtures come from `scripts/capture-review-fixture.ts owner/repo#n` (sanitizes human logins to `human-N`). Property tests assert no comment text / human login in rows, summaries, events or Firestore docs. Admin: `view/compare` + `/api/admin/compare/{label,calibration,bot-class}`; unknown bots are classified via Firestore `botRegistry/overrides`.
 - **Public stats (Phase 6):** `src/server/stats/{gates,compute,corpus}.ts` compute `publicStats/current` hourly (`POST /internal/public-stats`, Scheduler OIDC; also admin "Recompute now"). Queries `public.*` in `analytics/queries.ts` are parameterless, fixed windows, always exclude `synthetic` and require `counts_toward_stats` (fresh, non-dep-bot, <= 5/day per ip-hash held in memory). Output is counts only (a test asserts no owner/repo/package names). `GET /api/public-stats` is cached (5 min in process, `Cache-Control` 300 s: when testing in a browser force `fetch(url,{cache:'reload'})`). State machine in `gates.ts` (live > baseline > hidden, 70% hysteresis); baseline = Firestore `publicStats/baseline` from `scripts/build-benchmark-corpus.ts --upload` (requires `benchmark/prs.json` with `header.approved: true` = DECIDE-6; `--stub` writes a dev-only file that memory mode loads and labels "development stub (not real data)"). Web: `components/stats.ts` (idle-loaded, 2 s timeout, silent failure, 10% holdout via `expStats()`), copy templates + `[[emphasis]]` markers in `copy.ts` (snapshot-tested), `/methodology` page. Stats events live in `CLIENT_EVENTS` (`stats_strip_view`, `stat_tile_view`, ...).
 - **Benchmark corpus:** `benchmark/prs.json` (approved list: 150 AI-assisted + 112 matched non-AI public PRs, merged since 2026-09-02) and `benchmark/corpus-stats.json` (aggregates only) are committed; baseline uploaded to Firestore `publicStats/baseline` on 2026-12-01 (re-run quarterly: `GITHUB_TOKEN=… npx tsx scripts/build-benchmark-corpus.ts --upload`). Baseline tiles obey the same minimum samples as live (a zero or thin tile is never published). GitHub **search** has strict secondary rate limits (403 'secondary rate limit'; `discover-benchmark-prs.ts` paces at 4.5 s and uses the core pulls API for non-AI sampling; don't run two discoveries at once).
+- **Phase 8 quality:** E2E uses the installed Chrome (`channel: 'chrome'`, no browser download) against a built local server; requests carry the smoke secret header, which marks traffic synthetic **and skips per-client rate limits** (secret compared timing-safely). axe must stay at zero serious/critical violations in all three projects: tinted `-lt` badges and alerts use the body text colour, `btn-link` uses explicit AA-contrast blues per theme, links in running text are underlined, never put `aria-expanded` on `<tr>`. Diff lines are truncated to 2,000 chars before regexes (a 280 KB `SELECT ` line took 60 s: ReDoS) and regexes over diff text must be bounded. Production fails closed without `SESSION_SECRET`/`IP_HASH_PEPPER`. Vitest 5: per-test options are the _second_ argument (`it(name, {retry: 2}, fn)`). Threat model: `docs/THREAT_MODEL.md`.
 - _(add: upstream quirks, flaky tests, environment issues, decisions that surprised you)_
 
 ## 8. Project facts  <!-- Phase 0/7 fill in; no secrets -->

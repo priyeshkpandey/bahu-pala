@@ -39,7 +39,7 @@ const PATTERNS: Pat[] = [
   },
   {
     cls: 'sql-concat',
-    re: /\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^;\n]*(?:["'`]\s*\+|\+\s*["'`]|\$\{|%s|\{\w+\})/i,
+    re: /\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^;\n]{0,200}(?:["'`]\s*\+|\+\s*["'`]|\$\{|%s|\{\w+\})/i,
     title: 'SQL built by string concatenation',
     why: 'Concatenated SQL is the classic injection vector.',
     verify: 'Use parameterized queries.',

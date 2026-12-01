@@ -21,7 +21,9 @@
     "validate-queries": "tsx scripts/validate-queries.ts",
     "seed": "tsx scripts/seed-fake-events.ts",
     "e2e": "playwright test",
-    "loadtest": "tsx scripts/loadtest.ts"
+    "loadtest": "tsx scripts/loadtest.ts",
+    "license-check": "tsx scripts/license-check.ts",
+    "og": "tsx scripts/build-og.ts"
   },
   "dependencies": {
     "@google-cloud/bigquery": "9.6.1",
@@ -49,6 +51,6 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^7.3.8",
-    "vitest": "^3.2.7"
+    "vitest": "5.1.2"
   }
 }

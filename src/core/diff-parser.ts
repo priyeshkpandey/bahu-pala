@@ -13,6 +13,9 @@ export interface ParsedPatch {
   removed: RemovedLine[];
 }
 
+/** Lines longer than this are truncated before any regex runs (minified bundles, adversarial input). */
+export const MAX_LINE_CHARS = 2000;
+
 const HUNK_RE = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
 /** Parses the unified-diff hunks GitHub returns in `patch` (no file headers). */
@@ -36,9 +39,9 @@ export function parsePatch(patch: string | undefined): ParsedPatch {
     if (!inHunk) continue;
     const c = line[0];
     if (c === '+') {
-      out.added.push({ line: newLine++, text: line.slice(1) });
+      out.added.push({ line: newLine++, text: line.slice(1, MAX_LINE_CHARS + 1) });
     } else if (c === '-') {
-      out.removed.push({ line: oldLine++, text: line.slice(1) });
+      out.removed.push({ line: oldLine++, text: line.slice(1, MAX_LINE_CHARS + 1) });
     } else if (c === '\\') {
       // "\ No newline at end of file"
     } else {

@@ -56,3 +56,25 @@ describe('classifyFile', () => {
     expect(classifyFile('docs/auth.md').sensitive).toEqual([]);
   });
 });
+
+describe('adversarial input (ReDoS guard)', () => {
+  it('truncates very long lines and analyzes pathological patches in bounded time', async () => {
+    const { analyzePr } = await import('../../src/core/analyze.ts');
+    const { addPatch, ctx, file, pr } = await import('./helpers.ts');
+    const p = parsePatch(addPatch(['x'.repeat(10_000)]));
+    expect(p.added[0]?.text.length).toBe(2000);
+    // This single 280 KB line took ~60 s before the cap and bounded SQL regex.
+    const bad = 'SELECT '.repeat(40_000);
+    const files = [
+      'src/a.ts',
+      'package.json',
+      'requirements.txt',
+      '.github/workflows/x.yml',
+      'Cargo.toml',
+      'go.mod',
+    ].map((f) => file(f, addPatch([bad])));
+    const t0 = performance.now();
+    analyzePr(pr(files), ctx());
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+});

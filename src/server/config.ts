@@ -7,6 +7,15 @@ try {
 
 export const ENGINE_VERSION = '0.1.0';
 
+// Fail closed: in production a missing/short secret would fall back to a public development default
+// (which would let anyone forge admin sessions or predict rate-limit hashes).
+if (process.env.NODE_ENV === 'production' && (process.env.STORAGE ?? 'memory') === 'gcp') {
+  for (const name of ['SESSION_SECRET', 'IP_HASH_PEPPER'] as const) {
+    if ((process.env[name] ?? '').length < 16)
+      throw new Error(`${name} must be set (>= 16 chars) in production`);
+  }
+}
+
 export const env = {
   port: Number(process.env.PORT ?? 8787),
   storage: (process.env.STORAGE ?? 'memory') as 'memory' | 'gcp',

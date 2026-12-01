@@ -3,6 +3,7 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import type { OAuthOptions } from './auth/github-oauth.ts';
 import { authOptionsFromEnv, createAuth } from './auth/github-oauth.ts';
 import { createOidcVerifier } from './auth/oidc.ts';
@@ -97,6 +98,16 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
       c.header('Cache-Control', 'public, max-age=31536000, immutable');
     else if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-cache');
   });
+
+  // Request bodies on the API are tiny JSON; cap them early (the telemetry route enforces its own 32 KB).
+  app.use(
+    '/api/*',
+    bodyLimit({
+      maxSize: 64 * 1024,
+      onError: (c) =>
+        c.json({ error: { code: 'INVALID_EVENTS', message: 'Payload too large.' } }, 413),
+    }),
+  );
 
   // Trusted synthetic traffic (smoke tests, load tests, E2E: carries the secret header) skips per-client limits.
   const trusted = (c: Context) => deps.metrics.isSynthetic(c.req.raw.headers);

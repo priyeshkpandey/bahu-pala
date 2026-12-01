@@ -40,3 +40,31 @@ describe('hardening', () => {
     },
   );
 });
+
+const CONFIG = '../../src/server/config.ts';
+
+describe('fail-closed configuration and body limits', () => {
+  it('refuses to boot in production without real secrets', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('STORAGE', 'gcp');
+    vi.stubEnv('SESSION_SECRET', '');
+    vi.stubEnv('IP_HASH_PEPPER', 'x'.repeat(32));
+    await expect(import(/* @vite-ignore */ `${CONFIG}?prod1`)).rejects.toThrow(/SESSION_SECRET/);
+    vi.stubEnv('SESSION_SECRET', 'y'.repeat(32));
+    await expect(import(/* @vite-ignore */ `${CONFIG}?prod2`)).resolves.toBeDefined();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('rejects oversized API bodies with 413 before parsing', async () => {
+    const app = createApp(createDeps());
+    const res = await app.request('/api/analyze', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url: 'x'.repeat(100_000) }),
+    });
+    expect(res.status).toBe(413);
+  });
+});
