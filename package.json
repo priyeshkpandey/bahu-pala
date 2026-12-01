@@ -20,7 +20,8 @@
     "size-check": "tsx scripts/size-check.ts",
     "validate-queries": "tsx scripts/validate-queries.ts",
     "seed": "tsx scripts/seed-fake-events.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "loadtest": "tsx scripts/loadtest.ts"
   },
   "dependencies": {
     "@google-cloud/bigquery": "9.6.1",
