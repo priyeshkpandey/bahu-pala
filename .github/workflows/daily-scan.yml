@@ -33,7 +33,6 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       OVERRIDE_REPO: ${{ inputs.repo }}
       APP_URL: ${{ inputs.app_url || 'https://bahu-pala-32odgqwzbq-uc.a.run.app' }}
-      STATE_DIR: ${{ runner.temp }}/daily-scan-state
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,6 +43,7 @@ jobs:
 
       - name: Load state (history of scanned repos)
         run: |
+          STATE_DIR="$RUNNER_TEMP/daily-scan-state"
           if git ls-remote --exit-code --heads origin daily-scan-state >/dev/null 2>&1; then
             git fetch --depth 1 origin daily-scan-state
             git worktree add --detach "$STATE_DIR" FETCH_HEAD
@@ -79,7 +79,7 @@ jobs:
           STATE_FILE: ${{ runner.temp }}/daily-scan-state/history.json
         run: |
           npx tsx scripts/daily-scan/pick.ts record "$REPO"
-          cd "$STATE_DIR"
+          cd "$RUNNER_TEMP/daily-scan-state"
           git add history.json
           git -c user.name='daily-scan' -c user.email='daily-scan@users.noreply.github.com' commit -m "scan $REPO"
           git push origin HEAD:refs/heads/daily-scan-state
