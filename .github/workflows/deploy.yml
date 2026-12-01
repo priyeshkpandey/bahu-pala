@@ -61,6 +61,6 @@ jobs:
             --min-instances 0 --max-instances 3 --concurrency 80 \
             --cpu 1 --memory 512Mi --no-cpu-throttling --cpu-boost \
             --set-env-vars STORAGE=gcp,METRICS_ENABLED=true,GOOGLE_CLOUD_PROJECT=${PROJECT},BQ_DATASET=bahu_pala,PUBLIC_URL=https://bahu-pala-32odgqwzbq-uc.a.run.app \
-            --set-secrets GITHUB_TOKEN=GITHUB_TOKEN:latest,SESSION_SECRET=SESSION_SECRET:latest,IP_HASH_PEPPER=IP_HASH_PEPPER:latest,SMOKE_SECRET=SMOKE_SECRET:latest,GITHUB_OAUTH_CLIENT_ID=GITHUB_OAUTH_CLIENT_ID:latest,GITHUB_OAUTH_CLIENT_SECRET=GITHUB_OAUTH_CLIENT_SECRET:latest,ADMIN_GITHUB_LOGINS=ADMIN_GITHUB_LOGINS:latest
+            --set-secrets GITHUB_TOKEN=GITHUB_TOKEN:latest,SESSION_SECRET=SESSION_SECRET:latest,IP_HASH_PEPPER=IP_HASH_PEPPER:latest,SMOKE_SECRET=SMOKE_SECRET:latest,GITHUB_OAUTH_CLIENT_ID=GITHUB_OAUTH_CLIENT_ID:latest,GITHUB_OAUTH_CLIENT_SECRET=GITHUB_OAUTH_CLIENT_SECRET:latest,ADMIN_GITHUB_LOGINS=ADMIN_GITHUB_LOGINS:latest,ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,FIREWORKS_API_KEY=FIREWORKS_API_KEY:latest
       - name: Show URL
         run: gcloud run services describe ${SERVICE} --project ${PROJECT} --region ${REGION} --format='value(status.url)'
