@@ -9,3 +9,4 @@ coverage/
 .vite/
 *.jsonl
 benchmark/.ai-cache.json
+test-results/
