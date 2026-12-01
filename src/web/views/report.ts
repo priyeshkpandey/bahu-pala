@@ -131,7 +131,7 @@ export function renderReport(root: HTMLElement, result: AnalyzeResult, onBack: (
       'div',
       { class: 'mb-3' },
       el('a', {
-        class: 'btn btn-link ps-0',
+        class: 'btn btn-link ps-0 text-body',
         text: '← Analyze another PR',
         attrs: { href: '/' },
         on: {

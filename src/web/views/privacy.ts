@@ -42,7 +42,7 @@ export function renderPrivacy(root: HTMLElement): void {
         el('h2', { class: 'h3 mt-4', text: title }),
         ...paras.map((p) => el('p', { text: p })),
       ]),
-      el('a', { class: 'btn btn-link ps-0', attrs: { href: '/' }, text: '← Back' }),
+      el('a', { class: 'btn btn-link ps-0 text-body', attrs: { href: '/' }, text: '← Back' }),
     ),
   );
 }

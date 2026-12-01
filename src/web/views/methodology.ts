@@ -76,7 +76,7 @@ export function renderMethodology(root: HTMLElement): void {
         }),
         '.',
       ),
-      el('a', { class: 'btn btn-link ps-0', attrs: { href: '/' }, text: '← Back' }),
+      el('a', { class: 'btn btn-link ps-0 text-body', attrs: { href: '/' }, text: '← Back' }),
     ),
   );
 }

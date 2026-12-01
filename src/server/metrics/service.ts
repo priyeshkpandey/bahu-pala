@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { safeEqual } from '../auth/session.ts';
 import type { Store } from '../store/store.ts';
 import type { ClientEventName } from './events.ts';
 import { BatchSchema, CLIENT_EVENTS, categoryOf } from './events.ts';
@@ -63,7 +64,8 @@ export class MetricsService {
 
   isSynthetic(headers: { get(name: string): string | null | undefined }): boolean {
     const s = this.o.smokeSecret;
-    return Boolean(s) && headers.get('x-smoke-secret') === s;
+    const given = headers.get('x-smoke-secret');
+    return Boolean(s) && typeof given === 'string' && safeEqual(given, s as string);
   }
 
   /** Validates and enriches a client batch. Returns 400 only for malformed envelopes. */

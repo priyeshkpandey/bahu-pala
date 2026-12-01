@@ -100,7 +100,7 @@ export function renderRepo(
       'div',
       { class: 'mb-3' },
       el('a', {
-        class: 'btn btn-link ps-0',
+        class: 'btn btn-link ps-0 text-body',
         text: '← Analyze another',
         attrs: { href: '/' },
         on: {
@@ -463,7 +463,7 @@ export function renderRepo(
 
   function row(r: TriageRow, rank: number, open: boolean): HTMLElement {
     const d = deep.get(r.number);
-    const tr = el('tr', { attrs: { 'aria-expanded': String(open) } });
+    const tr = el('tr');
     const toggle = () => {
       if (open) expanded.delete(r.number);
       else {

@@ -98,7 +98,11 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
     else if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-cache');
   });
 
+  // Trusted synthetic traffic (smoke tests, load tests, E2E: carries the secret header) skips per-client limits.
+  const trusted = (c: Context) => deps.metrics.isSynthetic(c.req.raw.headers);
+
   app.use('/api/*', async (c, next) => {
+    if (trusted(c)) return next();
     const r = general.take(who(c));
     if (!r.ok)
       throw new ApiError('RATE_LIMITED', 'Too many requests. Slow down a little.', r.retryAfterSec);
@@ -123,7 +127,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
 
   app.post('/api/analyze', async (c) => {
     const synthetic = deps.metrics.isSynthetic(c.req.raw.headers);
-    const r = analyses.take(who(c));
+    const r = trusted(c) ? ({ ok: true } as const) : analyses.take(who(c));
     if (!r.ok) {
       after(() => deps.metrics.emit('rate_limited', { scope: 'analyze' }, { synthetic }));
       throw new ApiError(
@@ -210,7 +214,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
 
   app.post('/api/repo/scan', async (c) => {
     const synthetic = deps.metrics.isSynthetic(c.req.raw.headers);
-    const r = scans.take(who(c));
+    const r = trusted(c) ? ({ ok: true } as const) : scans.take(who(c));
     if (!r.ok) {
       after(() => deps.metrics.emit('rate_limited', { scope: 'scan' }, { synthetic }));
       throw new ApiError(
