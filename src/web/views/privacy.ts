@@ -17,6 +17,13 @@ const SECTIONS: Array<[string, string[]]> = [
     ],
   ],
   [
+    'Review-comment analysis (operator-only)',
+    [
+      'For a sample of analyzed pull requests that already have public review comments, the operator runs an internal comparison between our findings and what reviewers said. A language model helps classify those public comments. This never affects your report, score or the public statistics, which stay fully deterministic.',
+      'What is sent to the model providers (currently Fireworks AI and Anthropic): the public review comments on the pull request, shortened to 1,200 characters each, with recognizable secrets and email addresses removed, plus the file paths and line numbers they refer to and our own finding titles and masked evidence snippets. We do not send your code or diff, reviewer or author names, or repository identifiers. The comparison keeps only derived labels (category, severity, match level), never comment text or human reviewer names. Providers handle the text under their own terms; if you do not want your public comments analyzed, this is the one place to know about it.',
+    ],
+  ],
+  [
     'Who sees the data',
     [
       'Only the site operator, through an access-restricted dashboard. We do not sell data and do not use advertising or third-party trackers. The page loads no third-party scripts, fonts or analytics.',
