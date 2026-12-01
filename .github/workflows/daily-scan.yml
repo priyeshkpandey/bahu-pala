@@ -1,0 +1,93 @@
+name: daily-scan
+
+# Submits one public repository to the deployed app's UI every day, so the triage queue and deep analyses keep getting
+# exercised. Candidates: the 100 most-starred public, non-fork, non-archived repos pushed in the last 7 days (GitHub's search
+# API has no activity ranking). A repo is never reused within 100 days (state: history.json on the `daily-scan-state` branch,
+# which never triggers a deploy). Run it by hand from the Actions tab ("Run workflow"), optionally with a specific repo.
+on:
+  schedule:
+    - cron: "17 5 * * *" # 05:17 UTC daily
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "Optional: scan this repo (owner/name or github.com URL) instead of picking one"
+        required: false
+        type: string
+      app_url:
+        description: "App URL to submit to (defaults to production)"
+        required: false
+        type: string
+
+concurrency:
+  group: daily-scan
+  cancel-in-progress: false
+
+permissions:
+  contents: write # only to update the daily-scan-state branch
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      OVERRIDE_REPO: ${{ inputs.repo }}
+      APP_URL: ${{ inputs.app_url || 'https://bahu-pala-32odgqwzbq-uc.a.run.app' }}
+      STATE_DIR: ${{ runner.temp }}/daily-scan-state
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Load state (history of scanned repos)
+        run: |
+          if git ls-remote --exit-code --heads origin daily-scan-state >/dev/null 2>&1; then
+            git fetch --depth 1 origin daily-scan-state
+            git worktree add --detach "$STATE_DIR" FETCH_HEAD
+          else
+            git worktree add --orphan -b daily-scan-state "$STATE_DIR"
+            echo '{"entries":[]}' > "$STATE_DIR/history.json"
+          fi
+
+      - name: Pick a repository
+        id: pick
+        env:
+          STATE_FILE: ${{ runner.temp }}/daily-scan-state/history.json
+        run: |
+          repo=$(npx tsx scripts/daily-scan/pick.ts pick)
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+          echo "Picked: $repo"
+
+      - name: Submit through the app UI (headless Chrome)
+        env:
+          REPO: ${{ steps.pick.outputs.repo }}
+        run: |
+          npx tsx scripts/daily-scan/submit-ui.ts | tee scan-result.json
+          {
+            echo "### Daily scan"
+            echo ""
+            echo "- Repository: \`$REPO\`"
+            echo "- Result: \`$(tail -n 1 scan-result.json)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record the repo (no repeat for 100 days)
+        env:
+          REPO: ${{ steps.pick.outputs.repo }}
+          STATE_FILE: ${{ runner.temp }}/daily-scan-state/history.json
+        run: |
+          npx tsx scripts/daily-scan/pick.ts record "$REPO"
+          cd "$STATE_DIR"
+          git add history.json
+          git -c user.name='daily-scan' -c user.email='daily-scan@users.noreply.github.com' commit -m "scan $REPO"
+          git push origin HEAD:refs/heads/daily-scan-state
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: daily-scan-screenshot
+          path: daily-scan-out/
+          if-no-files-found: ignore
+          retention-days: 14

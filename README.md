@@ -34,6 +34,15 @@ Notes: Cloud Run reserves `/healthz` (use `/health`). If your organization enfor
 - Re-run the model bake-off: `ANTHROPIC_API_KEY=… FIREWORKS_API_KEY=… npx tsx scripts/compare-llm-bakeoff.ts --run --cap 5` (labels in `scripts/bakeoff-golden.json`; writes `docs/compare-llm-bakeoff.md`).
 - Metrics kill switch: set the Firestore flag `METRICS_ENABLED=false` (or use the admin Overview); takes effect within about two minutes.
 
+## Daily scan job
+
+`.github/workflows/daily-scan.yml` runs every day at 05:17 UTC (and on demand: Actions tab → daily-scan → Run workflow, optionally with a repo or another app URL). It picks one public repository and submits it through the app's real UI in headless Chrome (home page input + Analyze), waits for the triage queue and the automatic deep analyses, and uploads a screenshot.
+
+- **Candidates:** the 100 most-starred public, non-fork, non-archived repos pushed in the last 7 days. GitHub's search API has no activity ranking, so this is a proxy for "most active". A random eligible repo with at least one open PR is chosen.
+- **No repeats:** a repo is never reused within 100 days. History lives in `history.json` on the `daily-scan-state` branch (pushing it does not trigger a deploy). Delete an entry there to allow a repo sooner.
+- **Traffic:** ordinary visitor traffic (no smoke secret), so it counts in the app's stats like any visitor (scans are triage and never feed public stats; the automatic deep analyses can, subject to the 5-per-day-per-client cap).
+- Code: `scripts/daily-scan/` (`lib.ts` pure logic, `pick.ts`, `submit-ui.ts`), tests in `tests/daily-scan.test.ts`.
+
 ## Rotate a secret
 
 ```bash
