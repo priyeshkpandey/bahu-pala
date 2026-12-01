@@ -6,6 +6,8 @@ export interface Range {
   /** Reviewer comparison audit filters. */
   cls?: string;
   quadrant?: string;
+  /** Comparison source: 'heuristic' (default) or 'llm'. */
+  method?: string;
 }
 export interface ViewResponse {
   view: string;
@@ -35,6 +37,7 @@ const qs = (r: Range & { name?: string }) =>
     ...(r.device ? { device: r.device } : {}),
     ...(r.cls ? { cls: r.cls } : {}),
     ...(r.quadrant ? { quadrant: r.quadrant } : {}),
+    ...(r.method ? { method: r.method } : {}),
     ...(r.name ? { name: r.name } : {}),
   }).toString();
 
@@ -99,3 +102,39 @@ export const getStatsHealth = async () =>
     await fetch('/api/admin/public-stats/health', { credentials: 'same-origin' })
   ).json()) as StatsHealth;
 export const recomputeStats = () => send('/api/admin/public-stats/recompute', {});
+
+export interface LlmStatus {
+  config: {
+    enabled: boolean;
+    chain: string[];
+    sampleRate: number;
+    dailyBudgetUsd: number;
+    monthlyBudgetUsd: number;
+  };
+  keys: { anthropic: boolean; fireworks: boolean };
+  usage: Record<
+    'today' | 'month',
+    {
+      calls: number;
+      in_tokens: number;
+      out_tokens: number;
+      cost_usd: number;
+      failures: number;
+      fallbacks: number;
+    }
+  >;
+  breakers: Record<string, { fails: number; open: boolean }>;
+  prompt_version: string;
+  models: string[];
+}
+export const getLlmStatus = async () =>
+  (await (
+    await fetch('/api/admin/compare/llm/status', { credentials: 'same-origin' })
+  ).json()) as LlmStatus;
+export const setLlmConfig = (b: {
+  enabled?: boolean;
+  chain?: string[];
+  sample_rate?: number;
+  daily_budget_usd?: number;
+  monthly_budget_usd?: number;
+}) => send('/api/admin/compare/llm/config', b);

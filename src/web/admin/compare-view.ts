@@ -1,6 +1,6 @@
 import { clear } from '../dom.ts';
 import type { ViewResponse } from './api.ts';
-import { classifyBot, getCalibration, putLabel } from './api.ts';
+import { classifyBot, getCalibration, getLlmStatus, putLabel, setLlmConfig } from './api.ts';
 import type { Row } from './ui.ts';
 import { card, el, fmtInt, note, num, pct, table } from './ui.ts';
 import type { Ctx } from './views.ts';
@@ -18,6 +18,8 @@ export function renderCompare(root: HTMLElement, r: ViewResponse, ctx: Ctx): voi
   const nOf = (c: string) => num(byClass(c).prs_reviewed);
 
   root.append(
+    sourceToggle(ctx),
+    llmPanel(ctx),
     note(
       '"Missed" is shorthand: a finding no reviewer mentioned may be a true catch or our false positive; a reviewer-only comment may be a true miss or irrelevant. Matching here is heuristic (keywords + file/line), so read every number with the calibration precision below. Counts always show; ratios are hidden below 20 reviewed PRs. Approval-only PRs with zero comments are not observed (GitHub does not report review counts on the PR object).',
     ),
@@ -451,4 +453,189 @@ function auditTable(items: Row[], ctx: Ctx): HTMLElement {
     el('div', { class: 'd-flex gap-2 mb-2' }, cls, quad),
     body,
   );
+}
+
+/** Switches every number on this page between the heuristic matcher and the optional LLM pass. */
+function sourceToggle(ctx: Ctx): HTMLElement {
+  const sel = el('select', {
+    class: 'form-select form-select-sm w-auto',
+    attrs: { 'aria-label': 'Comparison source' },
+  });
+  for (const [v, l] of [
+    ['heuristic', 'Heuristic (default)'],
+    ['llm', 'LLM-assisted (admin-only)'],
+  ] as const) {
+    const o = el('option', { text: l, attrs: { value: v } });
+    if ((ctx.range.method ?? 'heuristic') === v) o.setAttribute('selected', '');
+    sel.append(o);
+  }
+  sel.addEventListener('change', () => {
+    ctx.range.method = (sel as HTMLSelectElement).value;
+    ctx.reload();
+  });
+  return el(
+    'div',
+    { class: 'd-flex align-items-center gap-2 mb-3' },
+    el('label', { class: 'small text-secondary', text: 'Source' }),
+    sel,
+  );
+}
+
+const CHAINS: Array<{ label: string; chain: string[] }> = [
+  {
+    label: 'deepseek-v4p1-flash → claude-haiku-5-5 (recommended)',
+    chain: ['fireworks:deepseek-v4p1-flash', 'anthropic:claude-haiku-5-5'],
+  },
+  {
+    label: 'claude-haiku-5-5 → minimax-m3',
+    chain: ['anthropic:claude-haiku-5-5', 'fireworks:minimax-m3'],
+  },
+  { label: 'claude-haiku-5-5 only', chain: ['anthropic:claude-haiku-5-5'] },
+];
+
+function llmPanel(ctx: Ctx): HTMLElement {
+  const host = el('div', { text: 'Loading…' });
+  void getLlmStatus()
+    .then((s) => {
+      clear(host);
+      const usd = (v: number) => `$${v.toFixed(4)}`;
+      const chainKey = JSON.stringify(s.config.chain);
+      const chainSel = el('select', {
+        class: 'form-select form-select-sm',
+        attrs: { 'aria-label': 'Provider chain' },
+      });
+      for (const c of CHAINS) {
+        const o = el('option', { text: c.label, attrs: { value: JSON.stringify(c.chain) } });
+        if (JSON.stringify(c.chain) === chainKey) o.setAttribute('selected', '');
+        chainSel.append(o);
+      }
+      const rate = el('input', {
+        class: 'form-control form-control-sm',
+        attrs: {
+          type: 'number',
+          min: '0',
+          max: '1',
+          step: '0.05',
+          value: String(s.config.sampleRate),
+          'aria-label': 'Sample rate (0-1)',
+        },
+      });
+      const daily = el('input', {
+        class: 'form-control form-control-sm',
+        attrs: {
+          type: 'number',
+          min: '0',
+          max: '20',
+          step: '0.5',
+          value: String(s.config.dailyBudgetUsd),
+          'aria-label': 'Daily budget USD',
+        },
+      });
+      const monthly = el('input', {
+        class: 'form-control form-control-sm',
+        attrs: {
+          type: 'number',
+          min: '0',
+          max: '200',
+          step: '1',
+          value: String(s.config.monthlyBudgetUsd),
+          'aria-label': 'Monthly budget USD',
+        },
+      });
+      const save = async (enabled: boolean) => {
+        const res = await setLlmConfig({
+          enabled,
+          chain: JSON.parse((chainSel as HTMLSelectElement).value) as string[],
+          sample_rate: Number((rate as HTMLInputElement).value),
+          daily_budget_usd: Number((daily as HTMLInputElement).value),
+          monthly_budget_usd: Number((monthly as HTMLInputElement).value),
+        });
+        ctx.toast(
+          res.ok ? (enabled ? 'LLM assist enabled.' : 'LLM assist disabled.') : 'Could not save.',
+        );
+        ctx.reload();
+      };
+      const field = (label: string, input: HTMLElement) =>
+        el(
+          'div',
+          { class: 'col-md-3' },
+          el('label', { class: 'form-label small', text: label }),
+          input,
+        );
+      const keysOk = s.keys.anthropic && s.keys.fireworks;
+      host.append(
+        el(
+          'div',
+          { class: 'mb-2' },
+          el('span', {
+            class: `badge ${s.config.enabled ? 'bg-green-lt' : 'bg-secondary-lt'} me-2`,
+            text: s.config.enabled ? 'ENABLED' : 'DISABLED',
+          }),
+          el('span', {
+            class: 'text-secondary small',
+            text: `Prompt ${s.prompt_version} · keys: anthropic ${s.keys.anthropic ? 'set' : 'missing'}, fireworks ${s.keys.fireworks ? 'set' : 'missing'}${keysOk ? '' : ' (a missing key means that provider is skipped)'}`,
+          }),
+        ),
+        el(
+          'div',
+          { class: 'row g-2 align-items-end mb-3' },
+          el(
+            'div',
+            { class: 'col-md-3' },
+            el('label', { class: 'form-label small', text: 'Provider chain' }),
+            chainSel,
+          ),
+          field('Sample rate', rate),
+          field('Daily budget (USD)', daily),
+          field('Monthly budget (USD)', monthly),
+        ),
+        el(
+          'div',
+          { class: 'd-flex gap-2 mb-3' },
+          el('button', {
+            class: 'btn btn-primary btn-sm',
+            text: s.config.enabled ? 'Save settings' : 'Enable LLM assist',
+            attrs: { type: 'button' },
+            on: { click: () => void save(true) },
+          }),
+          el('button', {
+            class: 'btn btn-outline-secondary btn-sm',
+            text: 'Disable (kill switch)',
+            attrs: { type: 'button' },
+            on: { click: () => void save(false) },
+          }),
+        ),
+        table(
+          [
+            { key: 'p', label: 'Period' },
+            { key: 'calls', label: 'Calls', align: 'end' },
+            { key: 'tok', label: 'Tokens in / out', align: 'end' },
+            { key: 'cost', label: 'Est. cost', align: 'end' },
+            { key: 'fail', label: 'Failures', align: 'end' },
+            { key: 'fb', label: 'Fallbacks', align: 'end' },
+          ],
+          (['today', 'month'] as const).map((k) => ({
+            p: k === 'today' ? 'Today (UTC)' : 'This month',
+            calls: fmtInt(s.usage[k].calls),
+            tok: `${fmtInt(s.usage[k].in_tokens)} / ${fmtInt(s.usage[k].out_tokens)}`,
+            cost: usd(s.usage[k].cost_usd),
+            fail: fmtInt(s.usage[k].failures),
+            fb: fmtInt(s.usage[k].fallbacks),
+          })),
+        ),
+        el('div', {
+          class: 'text-secondary small mt-2',
+          text: Object.keys(s.breakers).length
+            ? `Circuit breakers: ${Object.entries(s.breakers)
+                .map(([n, b]) => `${n} ${b.open ? 'OPEN' : `closed (${b.fails} fails)`}`)
+                .join('; ')}`
+            : 'No chain configured. The heuristic comparison runs either way and is the fallback.',
+        }),
+      );
+    })
+    .catch(() => {
+      clear(host);
+      host.append(el('div', { class: 'text-secondary', text: 'LLM status unavailable.' }));
+    });
+  return card('LLM assist (admin-only; never used in public reports or stats)', host);
 }
