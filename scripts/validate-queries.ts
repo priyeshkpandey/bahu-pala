@@ -9,7 +9,17 @@ const bq = new BigQueryAnalytics({
 const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 const from = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);
 const to = new Date().toISOString().slice(0, 10);
-const sample = { from, to, synth: true, device: '', name: '', day, cls: '', quadrant: '' };
+const sample = {
+  from,
+  to,
+  synth: true,
+  device: '',
+  name: '',
+  day,
+  cls: '',
+  quadrant: '',
+  method: 'heuristic',
+};
 let failed = 0;
 for (const name of Object.keys(QUERIES)) {
   try {

@@ -140,11 +140,11 @@ export interface ReviewItem {
   item_id: string;
   engine_version: string;
   compare_version: string;
-  method: 'heuristic';
-  llm_provider: null;
-  llm_model: null;
-  prompt_version: null;
-  llm_confidence: null;
+  method: 'heuristic' | 'llm';
+  llm_provider: string | null;
+  llm_model: string | null;
+  prompt_version: string | null;
+  llm_confidence: number | null;
 }
 
 export interface ComparisonSummary {

@@ -28,6 +28,9 @@ export interface PrContext {
   sizeBand: string;
   engineVersion: string;
   snapshotTs: string;
+  /** 'heuristic' (default) or 'llm'; LLM rows are stamped with provider/model/prompt version. */
+  method?: 'heuristic' | 'llm';
+  llm?: { provider: string; model: string; promptVersion: string };
 }
 
 const id = (...parts: Array<string | number>) =>
@@ -72,6 +75,11 @@ export function compare(
   ours: OurItem[],
   comments: NormalizedComment[],
   presence: Presence,
+  /** LLM-derived matches (already capped by code): commentKey -> findingKey -> confidence. Replaces keyword matching. */
+  override?: {
+    matches: Map<string, Map<string, MatchConfidence>>;
+    confidence: Map<string, number>;
+  },
 ): { items: ReviewItem[]; summary: ComparisonSummary } {
   const items: ReviewItem[] = [];
   const base = {
@@ -87,11 +95,10 @@ export function compare(
     pr_size_band: ctx.sizeBand,
     engine_version: ctx.engineVersion,
     compare_version: COMPARE.version,
-    method: 'heuristic' as const,
-    llm_provider: null,
-    llm_model: null,
-    prompt_version: null,
-    llm_confidence: null,
+    method: ctx.method ?? ('heuristic' as const),
+    llm_provider: ctx.llm?.provider ?? null,
+    llm_model: ctx.llm?.model ?? null,
+    prompt_version: ctx.llm?.promptVersion ?? null,
   };
   const counts: ComparisonSummary['quadrant_counts'] = { human: {}, ai: {} };
   const mix: ComparisonSummary['match_mix'] = {
@@ -110,7 +117,9 @@ export function compare(
     for (const o of ours) {
       let best: MatchConfidence = 'none';
       for (const c of theirs) {
-        const m = matchConfidence(o, c);
+        const m = override
+          ? (override.matches.get(c.key)?.get(o.key) ?? 'none')
+          : matchConfidence(o, c);
         best = better(best, m);
         if (m !== 'none') commentBest.set(c.key, better(commentBest.get(c.key) ?? 'none', m));
       }
@@ -145,7 +154,8 @@ export function compare(
         comment_url: null,
         body_len: null,
         body_hash: null,
-        item_id: id(ctx.reportId, ctx.snapshotTs, 'ours', cls, o.key),
+        llm_confidence: null,
+        item_id: id(ctx.reportId, ctx.snapshotTs, ctx.method ?? 'heuristic', 'ours', cls, o.key),
       });
     }
 
@@ -183,7 +193,15 @@ export function compare(
         comment_url: c.url || null,
         body_len: c.bodyLen,
         body_hash: c.bodyHash,
-        item_id: id(ctx.reportId, ctx.snapshotTs, 'reviewer', cls, c.key),
+        llm_confidence: override?.confidence.get(c.key) ?? null,
+        item_id: id(
+          ctx.reportId,
+          ctx.snapshotTs,
+          ctx.method ?? 'heuristic',
+          'reviewer',
+          cls,
+          c.key,
+        ),
       });
     }
   }
@@ -210,7 +228,8 @@ export function compare(
       comment_url: null,
       body_len: null,
       body_hash: null,
-      item_id: id(ctx.reportId, ctx.snapshotTs, 'unknown', login),
+      llm_confidence: null,
+      item_id: id(ctx.reportId, ctx.snapshotTs, ctx.method ?? 'heuristic', 'unknown', login),
     });
   }
 

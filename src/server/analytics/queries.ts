@@ -22,9 +22,16 @@ const J = (path: string) => `JSON_VALUE(props, '$.${path}')`;
 const F = (path: string) => `SAFE_CAST(JSON_VALUE(props, '$.${path}') AS FLOAT64)`;
 
 const R = (extra = '') => `WITH r AS (
-  SELECT * FROM \${REVIEW_LATEST} WHERE DATE(snapshot_ts) BETWEEN @from AND @to ${extra}
+  SELECT * FROM \${REVIEW_LATEST} WHERE DATE(snapshot_ts) BETWEEN @from AND @to AND IFNULL(method, 'heuristic') = @method ${extra}
 )`;
-const CMP = { from: 'DATE', to: 'DATE', synth: 'BOOL', cls: 'STRING', quadrant: 'STRING' } as const;
+const CMP = {
+  from: 'DATE',
+  to: 'DATE',
+  synth: 'BOOL',
+  cls: 'STRING',
+  quadrant: 'STRING',
+  method: 'STRING',
+} as const;
 const HA = `reviewer_class IN ('human', 'ai')`;
 
 const q = (sql: string, params: QueryDef['params'] = RANGE): QueryDef => ({ sql, params });

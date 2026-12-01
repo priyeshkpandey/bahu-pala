@@ -47,6 +47,8 @@ function stripQuotes(body: string): string {
 }
 
 export interface NormalizeOptions {
+  /** Also return the cleaned comment texts (IN MEMORY ONLY, for the comparison LLM). Never persist or log them. */
+  withText?: boolean;
   prAuthor: string;
   headSha: string;
   overrides?: Record<string, BotOverride>;
@@ -60,10 +62,11 @@ export interface NormalizeOptions {
 export function normalizeComments(
   bundle: CommentBundle,
   o: NormalizeOptions,
-): { comments: NormalizedComment[]; presence: Presence } {
+): { comments: NormalizedComment[]; presence: Presence; texts: Map<string, string> } {
   const author = o.prAuthor.toLowerCase();
   const presence: Presence = { human: false, ai: false, aiProducts: [], unknownBots: [] };
   const comments: NormalizedComment[] = [];
+  const texts = new Map<string, string>();
   const products = new Set<string>();
   const unknown = new Set<string>();
   const who = (login: string, type: string) => classifyLogin(login, type, o.overrides);
@@ -87,6 +90,7 @@ export function normalizeComments(
     if (cls === 'human') {
       const text = stripQuotes(r.body);
       if (humanSubstantive(text)) {
+        if (o.withText) texts.set(`review:${r.id}`, text);
         comments.push({
           key: `review:${r.id}`,
           reviewerClass: 'human',
@@ -114,6 +118,7 @@ export function normalizeComments(
     if (cls === 'human') {
       const text = stripQuotes(i.body);
       if (!humanSubstantive(text)) continue;
+      if (o.withText) texts.set(`inline:${i.id}`, text);
       comments.push({
         key: `inline:${i.id}`,
         reviewerClass: 'human',
@@ -130,6 +135,7 @@ export function normalizeComments(
     } else {
       const a: Adapted = adaptAiComment(productId(c.product ?? ''), i.body);
       if (a.skip || a.text.length < 15) continue;
+      if (o.withText) texts.set(`inline:${i.id}`, a.text);
       comments.push({
         key: `inline:${i.id}`,
         reviewerClass: 'ai',
@@ -157,6 +163,7 @@ export function normalizeComments(
     if (cls === 'human') {
       const text = stripQuotes(x.body);
       if (humanSubstantive(text)) {
+        if (o.withText) texts.set(`issue:${x.id}`, text);
         comments.push({
           key: `issue:${x.id}`,
           reviewerClass: 'human',
@@ -174,5 +181,5 @@ export function normalizeComments(
 
   presence.aiProducts = [...products].sort();
   presence.unknownBots = [...unknown].sort();
-  return { comments, presence };
+  return { comments, presence, texts };
 }

@@ -1,4 +1,4 @@
-import type { AuditEntry, CompareLabel, Flags, ScanDoc, Store } from './store.ts';
+import type { AuditEntry, CompareLabel, Flags, LlmUsage, ScanDoc, Store } from './store.ts';
 
 export class MemoryStore implements Store {
   private reports = new Map<string, unknown>();
@@ -22,6 +22,38 @@ export class MemoryStore implements Store {
   async mergeReport(id: string, patch: Record<string, unknown>) {
     const cur = this.reports.get(id);
     if (cur && typeof cur === 'object') this.reports.set(id, { ...(cur as object), ...patch });
+  }
+  private llmUsage = new Map<string, LlmUsage>();
+  async getLlmUsage(day: string): Promise<LlmUsage> {
+    return {
+      calls: 0,
+      in_tokens: 0,
+      out_tokens: 0,
+      cost_micro_usd: 0,
+      failures: 0,
+      fallbacks: 0,
+      ...this.llmUsage.get(day),
+    };
+  }
+  async addLlmUsage(day: string, delta: Partial<LlmUsage>) {
+    const cur = await this.getLlmUsage(day);
+    for (const k of Object.keys(delta) as Array<keyof LlmUsage>) cur[k] += delta[k] ?? 0;
+    this.llmUsage.set(day, cur);
+  }
+  readonly llmCache = new Map<
+    string,
+    { output: unknown; provider: string; model: string; promptVersion: string; expireAt: number }
+  >();
+  async getLlmCache(key: string) {
+    const hit = this.llmCache.get(key);
+    return hit && hit.expireAt > Date.now() ? hit : undefined;
+  }
+  async putLlmCache(
+    key: string,
+    value: { output: unknown; provider: string; model: string; promptVersion: string },
+    ttlMs: number,
+  ) {
+    this.llmCache.set(key, { ...value, expireAt: Date.now() + ttlMs });
   }
   private statsDocs = new Map<string, Record<string, unknown>>();
   async getStatsDoc(id: 'current' | 'baseline') {

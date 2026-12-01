@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { Firestore } from '@google-cloud/firestore';
-import type { AuditEntry, CompareLabel, Flags, ScanDoc, Store } from './store.ts';
+import { FieldValue, Firestore } from '@google-cloud/firestore';
+import type { AuditEntry, CompareLabel, Flags, LlmUsage, ScanDoc, Store } from './store.ts';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 /** Cache keys are namespaced by prefix: `gh:` -> ghCache, `reg:` -> registryCache. */
@@ -28,6 +28,52 @@ export class FirestoreStore implements Store {
       .collection('reports')
       .doc(id)
       .set(patch as FirebaseFirestore.DocumentData, { merge: true });
+  }
+  async getLlmUsage(day: string): Promise<LlmUsage> {
+    const d = (await this.db.collection('llmUsage').doc(day).get()).data() ?? {};
+    return {
+      calls: d.calls ?? 0,
+      in_tokens: d.in_tokens ?? 0,
+      out_tokens: d.out_tokens ?? 0,
+      cost_micro_usd: d.cost_micro_usd ?? 0,
+      failures: d.failures ?? 0,
+      fallbacks: d.fallbacks ?? 0,
+    };
+  }
+  async addLlmUsage(day: string, delta: Partial<LlmUsage>) {
+    const inc: Record<string, FirebaseFirestore.FieldValue> = {};
+    for (const [k, v] of Object.entries(delta)) if (v) inc[k] = FieldValue.increment(v);
+    await this.db
+      .collection('llmUsage')
+      .doc(day)
+      .set({ ...inc, day }, { merge: true });
+  }
+  async getLlmCache(key: string) {
+    const d = (await this.db.collection('llmCache').doc(key).get()).data();
+    if (!d || (d.expire_at?.toDate?.()?.getTime?.() ?? 0) < Date.now()) return undefined;
+    return {
+      output: JSON.parse(String(d.output)),
+      provider: String(d.provider),
+      model: String(d.model),
+      promptVersion: String(d.prompt_version),
+    };
+  }
+  async putLlmCache(
+    key: string,
+    value: { output: unknown; provider: string; model: string; promptVersion: string },
+    ttlMs: number,
+  ) {
+    await this.db
+      .collection('llmCache')
+      .doc(key)
+      .set({
+        output: JSON.stringify(value.output),
+        provider: value.provider,
+        model: value.model,
+        prompt_version: value.promptVersion,
+        created_at: new Date(),
+        expire_at: new Date(Date.now() + ttlMs),
+      });
   }
   async getStatsDoc(id: 'current' | 'baseline') {
     return (await this.db.collection('publicStats').doc(id).get()).data();

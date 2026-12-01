@@ -26,6 +26,7 @@
     "og": "tsx scripts/build-og.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.15.0",
     "@google-cloud/bigquery": "9.6.1",
     "@google-cloud/firestore": "9.4.1",
     "@google-cloud/pubsub": "6.4.1",

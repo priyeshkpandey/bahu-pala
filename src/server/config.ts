@@ -37,6 +37,8 @@ export const env = {
   bqDataset: process.env.BQ_DATASET ?? 'bahu_pala',
   sessionSecret: secret('SESSION_SECRET') ?? 'dev-only-session-secret',
   smokeSecret: secret('SMOKE_SECRET'),
+  anthropicApiKey: secret('ANTHROPIC_API_KEY'),
+  fireworksApiKey: secret('FIREWORKS_API_KEY'),
   metricsEnabled: (process.env.METRICS_ENABLED ?? 'true') !== 'false',
 };
 
@@ -118,6 +120,35 @@ export const COMPARE = {
   /** Human review/issue comments shorter than this are not treated as findings. */
   minHumanBodyChars: 25,
   maxCommentPages: 3,
+} as const;
+
+/**
+ * Comparison LLM assist (admin-only background job). Prices are USD per million tokens, verified 2026-12-01 against
+ * Anthropic's current model table (claude-haiku-5-5: $0.10 / $0.50 for prompts up to 100K tokens) and Fireworks' pricing page.
+ * Changing a price/budget/limit => update METHODOLOGY.md ("Comparison methodology").
+ */
+export const LLM = {
+  promptVersion: 'compare-v1',
+  timeoutMs: 20_000,
+  concurrency: 2,
+  breakerFailures: 5,
+  breakerOpenMs: 5 * 60_000,
+  defaultDailyBudgetUsd: 2,
+  defaultMonthlyBudgetUsd: 30,
+  maxFindings: 30,
+  maxComments: 40,
+  maxCommentChars: 1200,
+  maxEvidenceChars: 120,
+  maxOutputTokens: 6000,
+  cacheTtlMs: 30 * 86_400_000,
+  prices: {
+    'anthropic:claude-haiku-5-5': { in: 0.1, out: 0.5 },
+    'fireworks:deepseek-v4p1-flash': { in: 0.3, out: 1.2 },
+    'fireworks:minimax-m3': { in: 0.3, out: 1.2 },
+    'fireworks:glm-5p3-flash': { in: 0.15, out: 0.5 },
+    'fireworks:gpt-oss-120b': { in: 0.15, out: 0.6 },
+    'fireworks:nemotron-3p5-lightning-30b-a3b': { in: 0.05, out: 0.2 },
+  } as Record<string, { in: number; out: number }>,
 } as const;
 
 export const BANDS = [

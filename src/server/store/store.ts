@@ -18,6 +18,15 @@ export interface ScanDoc {
   rows: import('../../core/types.ts').TriageRow[];
 }
 
+export interface LlmUsage {
+  calls: number;
+  in_tokens: number;
+  out_tokens: number;
+  cost_micro_usd: number;
+  failures: number;
+  fallbacks: number;
+}
+
 export interface CompareLabel {
   item_id: string;
   label_type: 'match' | 'category' | 'finding_truth';
@@ -43,6 +52,20 @@ export interface Store {
   /** `publicStats/current` and `publicStats/baseline` documents (counts only; no names). */
   getStatsDoc(id: 'current' | 'baseline'): Promise<Record<string, unknown> | undefined>;
   putStatsDoc(id: 'current' | 'baseline', data: Record<string, unknown>): Promise<void>;
+  /** `llmUsage/{yyyy-mm-dd}`: atomic counters for the budget guard (cost_usd in micro-dollars to stay integral). */
+  getLlmUsage(day: string): Promise<LlmUsage>;
+  addLlmUsage(day: string, delta: Partial<LlmUsage>): Promise<void>;
+  /** `llmCache/{sha256}`: model OUTPUT only (never input text). */
+  getLlmCache(
+    key: string,
+  ): Promise<
+    { output: unknown; provider: string; model: string; promptVersion: string } | undefined
+  >;
+  putLlmCache(
+    key: string,
+    value: { output: unknown; provider: string; model: string; promptVersion: string },
+    ttlMs: number,
+  ): Promise<void>;
   getBotOverrides(): Promise<
     Record<string, { class: 'ai_reviewer' | 'other_bot' | 'human'; product?: string }>
   >;

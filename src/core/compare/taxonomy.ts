@@ -1,6 +1,51 @@
 import type { CheckId } from '../types.ts';
 import type { Category } from './types.ts';
 
+/** Every category (single source for prompts, schemas and tests). */
+export const ALL_CATEGORIES: readonly Category[] = [
+  'tests',
+  'security_secrets',
+  'security_other',
+  'dependencies',
+  'ci_supply_chain',
+  'scope_size',
+  'sensitive_area',
+  'dangerous_pattern',
+  'logic_bug',
+  'error_handling',
+  'performance',
+  'concurrency',
+  'api_design',
+  'architecture',
+  'naming_style',
+  'docs',
+  'typing',
+  'other',
+];
+
+/** One-line definitions shown to the comparison LLM. */
+export const CATEGORY_DESCRIPTIONS: Record<Category, string> = {
+  tests: 'missing, weak, removed or skipped tests; test coverage',
+  security_secrets: 'hard-coded or leaked credentials, tokens, keys',
+  security_other: 'injection, XSS/CSRF/SSRF, authn/authz, unsafe input handling, vulnerabilities',
+  dependencies: 'new/changed/vulnerable/nonexistent packages, lockfiles, version pinning',
+  ci_supply_chain: 'CI/workflow changes, unpinned actions, permissions, build pipeline',
+  scope_size: 'PR too large, mixed concerns, should be split',
+  sensitive_area: 'migrations, payments, crypto, infrastructure, Dockerfiles',
+  dangerous_pattern:
+    'eval/exec, shell=True, disabled TLS verification, raw HTML sinks, suppressed lint/type checks',
+  logic_bug: 'incorrect behavior, edge cases, regressions, off-by-one, null handling',
+  error_handling: 'missing or swallowed errors, exceptions, panics',
+  performance: 'slowness, N+1, memory, caching, hot paths',
+  concurrency: 'races, deadlocks, locking, async misuse',
+  api_design: 'public interface, breaking changes, signatures, compatibility',
+  architecture: 'structure, abstraction, coupling, refactoring',
+  naming_style: 'naming, formatting, typos, lint-style nits',
+  docs: 'documentation, comments, README, changelog',
+  typing: 'type annotations, type safety',
+  other: 'anything else',
+};
+
 /** Categories that map to one of our check families ("covered" = in scope for "caught by reviewer, missed by us"). */
 export const COVERED: ReadonlySet<Category> = new Set<Category>([
   'tests',

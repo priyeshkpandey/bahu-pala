@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import type { Analytics } from './analytics/analytics.ts';
 import { BigQueryAnalytics } from './analytics/bigquery.ts';
 import { MemoryAnalytics } from './analytics/memory.ts';
+import { createAnthropicLlm } from './compare-llm/anthropic.ts';
+import { createFireworksLlm } from './compare-llm/fireworks.ts';
+import { LlmRouter } from './compare-llm/router.ts';
+import type { CompareLLM } from './compare-llm/types.ts';
 import { env } from './config.ts';
 import type { GithubClient } from './integrations/github.ts';
 import { createGithubClient } from './integrations/github.ts';
@@ -29,6 +33,8 @@ export interface Deps {
   graphql: GraphqlClient;
   registry: RegistryClient;
   now: () => number;
+  /** Comparison LLM router (admin-only background job). Absent in tests; disabled by default via flags. */
+  llm?: LlmRouter;
 }
 
 export function createDeps(): Deps {
@@ -48,7 +54,38 @@ export function createDeps(): Deps {
       // no stub file: fine
     }
   }
+  const providers = new Map<string, CompareLLM>();
+  const resolve = (name: string): CompareLLM | undefined => {
+    const cached = providers.get(name);
+    if (cached) return cached;
+    let impl: CompareLLM | undefined;
+    if (name.startsWith('anthropic:') && env.anthropicApiKey)
+      impl = createAnthropicLlm({
+        apiKey: env.anthropicApiKey,
+        model: name.slice('anthropic:'.length),
+      });
+    else if (name.startsWith('fireworks:') && env.fireworksApiKey)
+      impl = createFireworksLlm({
+        apiKey: env.fireworksApiKey,
+        slug: name.slice('fireworks:'.length),
+      });
+    if (impl) providers.set(name, impl);
+    return impl;
+  };
+  const metricsRef: { m?: MetricsService } = {};
+  const llm = new LlmRouter({
+    store,
+    now: Date.now,
+    resolve,
+    emit: (n, p, x) => metricsRef.m?.emit(n, p, x),
+  });
+  const metrics = new MetricsService(sink, store, {
+    enabledDefault: env.metricsEnabled,
+    smokeSecret: env.smokeSecret,
+  });
+  metricsRef.m = metrics;
   return {
+    llm,
     store,
     sink,
     metrics: new MetricsService(sink, store, {

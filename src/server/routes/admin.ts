@@ -5,6 +5,8 @@ import { VIEWS } from '../analytics/queries.ts';
 import type { Auth } from '../auth/github-oauth.ts';
 import type { Session } from '../auth/session.ts';
 import { safeEqual } from '../auth/session.ts';
+import { loadLlmConfig } from '../compare-llm/router.ts';
+import { env, LLM } from '../config.ts';
 import type { Deps } from '../deps.ts';
 import { ApiError } from '../errors.ts';
 import { after } from '../util.ts';
@@ -49,6 +51,7 @@ function range(
   name: string;
   cls: string;
   quadrant: string;
+  method: string;
 } {
   const today = new Date(now).toISOString().slice(0, 10);
   const to = c.req.query('to') ?? today;
@@ -65,11 +68,22 @@ function range(
   const name = c.req.query('name') ?? '';
   const cls = c.req.query('cls') ?? '';
   const quadrant = c.req.query('quadrant') ?? '';
+  const method = c.req.query('method') ?? 'heuristic';
+  if (!/^(heuristic|llm)$/.test(method)) throw new ApiError('INVALID_URL', 'Invalid filter.');
   if (!/^(|human|ai)$/.test(cls) || !/^[a-z_]{0,30}$/.test(quadrant))
     throw new ApiError('INVALID_URL', 'Invalid filter.');
   if (!/^[a-z]{0,12}$/.test(device) || !/^[a-z_]{0,40}$/.test(name))
     throw new ApiError('INVALID_URL', 'Invalid filter.');
-  return { from, to, synth: c.req.query('synthetic') === 'true', device, name, cls, quadrant };
+  return {
+    from,
+    to,
+    synth: c.req.query('synthetic') === 'true',
+    device,
+    name,
+    cls,
+    quadrant,
+    method,
+  };
 }
 
 const FlagsSchema = z.object({
@@ -196,6 +210,54 @@ export function createAdminRoutes(deps: Deps, auth: Auth): Hono<{ Variables: { a
     if (!p.success) throw new ApiError('INVALID_EVENTS', 'Invalid bot classification.');
     await deps.store.setBotOverride(p.data.login, { class: p.data.class, product: p.data.product });
     return c.json({ ok: true, note: "Applies the next time a PR's comparison is recomputed." });
+  });
+
+  /** LLM assist status: config, budgets/usage, circuit breakers, which providers have keys. */
+  app.get('/compare/llm/status', async (c) => {
+    const cfg = await loadLlmConfig(deps.store);
+    const day = new Date(deps.now()).toISOString().slice(0, 10);
+    const [today, month] = await Promise.all([
+      deps.store.getLlmUsage(day),
+      deps.store.getLlmUsage(`month-${day.slice(0, 7)}`),
+    ]);
+    const usd = (m: number) => Math.round(m) / 1e6;
+    return c.json({
+      config: cfg,
+      keys: { anthropic: Boolean(env.anthropicApiKey), fireworks: Boolean(env.fireworksApiKey) },
+      usage: {
+        today: { ...today, cost_usd: usd(today.cost_micro_usd) },
+        month: { ...month, cost_usd: usd(month.cost_micro_usd) },
+      },
+      breakers: Object.fromEntries(
+        cfg.chain.map((n) => [n, deps.llm?.breakerState(n) ?? { fails: 0, open: false }]),
+      ),
+      prompt_version: LLM.promptVersion,
+      models: Object.keys(LLM.prices),
+    });
+  });
+
+  const LlmConfigSchema = z.object({
+    enabled: z.boolean().optional(),
+    chain: z
+      .array(z.string().regex(/^(anthropic|fireworks):[a-z0-9._-]{1,80}$/))
+      .max(3)
+      .optional(),
+    sample_rate: z.number().min(0).max(1).optional(),
+    daily_budget_usd: z.number().min(0).max(20).optional(),
+    monthly_budget_usd: z.number().min(0).max(200).optional(),
+  });
+  app.post('/compare/llm/config', async (c) => {
+    const p = LlmConfigSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!p.success) throw new ApiError('INVALID_EVENTS', 'Invalid LLM config.');
+    const d = p.data;
+    if (d.enabled !== undefined) await deps.store.setFlag('LLM_ENABLED', d.enabled);
+    if (d.chain) await deps.store.setFlag('LLM_CHAIN', d.chain);
+    if (d.sample_rate !== undefined) await deps.store.setFlag('LLM_SAMPLE_RATE', d.sample_rate);
+    if (d.daily_budget_usd !== undefined)
+      await deps.store.setFlag('LLM_DAILY_BUDGET_USD', d.daily_budget_usd);
+    if (d.monthly_budget_usd !== undefined)
+      await deps.store.setFlag('LLM_MONTHLY_BUDGET_USD', d.monthly_budget_usd);
+    return c.json({ ok: true });
   });
 
   app.get('/events.csv', async (c) => {
