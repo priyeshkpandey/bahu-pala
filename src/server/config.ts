@@ -147,7 +147,7 @@ export const LLM = {
     'fireworks:minimax-m3': { in: 0.3, out: 1.2 },
     'fireworks:glm-5p3-flash': { in: 0.15, out: 0.5 },
     'fireworks:gpt-oss-120b': { in: 0.15, out: 0.6 },
-    'fireworks:nemotron-3p5-lightning-30b-a3b': { in: 0.05, out: 0.2 },
+    'fireworks:nemotron-lightning-3p5-30b-a3b': { in: 0.05, out: 0.2 },
   } as Record<string, { in: number; out: number }>,
 } as const;
 

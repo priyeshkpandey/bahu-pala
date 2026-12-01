@@ -1,0 +1,121 @@
+{
+  "IronBanes__mtg-scanner__18": {
+    "inline:4743164920": {
+      "substantive": true,
+      "category": "logic_bug"
+    }
+  },
+  "firebase__firebase-js-sdk__10679": {
+    "review:6106052852": {
+      "substantive": false
+    },
+    "inline:4734268944": {
+      "substantive": true,
+      "category": "api_design"
+    }
+  },
+  "flutter__flutter__196758": {
+    "review:6088267513": {
+      "substantive": false
+    },
+    "inline:4595312168": {
+      "substantive": true,
+      "category": "tests"
+    }
+  },
+  "koala73__worldmonitor__11604": {
+    "inline:4742943206": {
+      "substantive": true,
+      "category": "logic_bug"
+    }
+  },
+  "olivomarco__agentic-software-factory__119": {
+    "inline:4743003369": {
+      "substantive": true,
+      "category": "logic_bug"
+    },
+    "inline:4743003418": {
+      "substantive": true,
+      "category": "logic_bug"
+    },
+    "inline:4743003469": {
+      "substantive": true,
+      "category": "logic_bug"
+    }
+  },
+  "smg-project__smg__9462": {
+    "inline:4742756143": {
+      "substantive": true,
+      "category": "docs"
+    }
+  },
+  "vitejs__vite__24210": {
+    "inline:4695955875": {
+      "substantive": false
+    },
+    "inline:4706585178": {
+      "substantive": true,
+      "category": "docs"
+    }
+  },
+  "vitejs__vite__24230": {
+    "inline:4734857584": {
+      "substantive": true,
+      "category": "dependencies"
+    },
+    "inline:4734857686": {
+      "substantive": true,
+      "category": "dependencies"
+    },
+    "inline:4735004714": {
+      "substantive": true,
+      "category": "logic_bug"
+    }
+  },
+  "youtube__cobalt__14113": {
+    "inline:4636287340": {
+      "substantive": true,
+      "category": "concurrency"
+    },
+    "inline:4636287359": {
+      "substantive": true,
+      "category": "logic_bug"
+    },
+    "inline:4636287364": {
+      "substantive": true,
+      "category": "concurrency"
+    },
+    "inline:4636287369": {
+      "substantive": true,
+      "category": "concurrency"
+    },
+    "inline:4636287376": {
+      "substantive": true,
+      "category": "docs"
+    },
+    "inline:4636287382": {
+      "substantive": true,
+      "category": "performance"
+    },
+    "inline:4636287388": {
+      "substantive": true,
+      "category": "performance"
+    },
+    "inline:4636287397": {
+      "substantive": true,
+      "category": "performance"
+    },
+    "inline:4636287410": {
+      "substantive": true,
+      "category": "error_handling"
+    },
+    "inline:4684488826": {
+      "substantive": true,
+      "category": "logic_bug"
+    },
+    "inline:4684500612": {
+      "substantive": true,
+      "category": "logic_bug"
+    }
+  }
+}

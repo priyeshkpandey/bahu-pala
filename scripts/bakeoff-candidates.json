@@ -1,0 +1,7 @@
+[
+  "anthropic:claude-haiku-5-5",
+  "fireworks:deepseek-v4p1-flash",
+  "fireworks:glm-5p3-flash",
+  "fireworks:nemotron-lightning-3p5-30b-a3b",
+  "fireworks:minimax-m3"
+]
