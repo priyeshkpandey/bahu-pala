@@ -125,9 +125,13 @@ for (const k of kinds) {
 const all = samples.map((s) => s.ms);
 const p95 = q(all, 0.95);
 const fiveXX = samples.filter((s) => s.status >= 500 || s.status === 0).length;
-console.log(`overall p95=${p95.toFixed(0)}ms, 5xx/network errors=${fiveXX}`);
+const rejected = samples.filter((s) => s.status >= 400 && s.status < 500).length;
+console.log(
+  `overall p95=${p95.toFixed(0)}ms, 5xx/network errors=${fiveXX}, 4xx rejections=${rejected}`,
+);
 
-let fail = fiveXX > 0 || p95 > 5000;
+// Trusted synthetic traffic must never be rate limited: any 4xx means the bypass or capacity is broken.
+let fail = fiveXX > 0 || rejected > 0 || p95 > 5000;
 if (!process.argv.includes('--no-bq')) {
   console.log(`waiting 90 s for Pub/Sub -> BigQuery (${accepted} events accepted)...`);
   await new Promise((r) => setTimeout(r, 90_000));
@@ -142,5 +146,7 @@ if (!process.argv.includes('--no-bq')) {
   console.log(`events accepted=${accepted} landed=${landed} loss=${loss.toFixed(2)}%`);
   if (loss >= 1) fail = true;
 }
-console.log(fail ? 'LOAD TEST FAILED' : 'LOAD TEST PASSED (no 5xx, p95 < 5 s, event loss < 1%)');
+console.log(
+  fail ? 'LOAD TEST FAILED' : 'LOAD TEST PASSED (no 5xx/4xx, p95 < 5 s, event loss < 1%)',
+);
 process.exit(fail ? 1 : 0);

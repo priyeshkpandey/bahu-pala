@@ -16,14 +16,17 @@ if (process.env.NODE_ENV === 'production' && (process.env.STORAGE ?? 'memory') =
   }
 }
 
+/** Secret Manager values often carry a trailing newline (e.g. `openssl ... | gcloud secrets versions add`): always trim. */
+const secret = (name: string): string | undefined => process.env[name]?.trim() || undefined;
+
 export const env = {
   port: Number(process.env.PORT ?? 8787),
   storage: (process.env.STORAGE ?? 'memory') as 'memory' | 'gcp',
-  githubToken: process.env.GITHUB_TOKEN || undefined,
-  ipHashPepper: process.env.IP_HASH_PEPPER ?? 'dev-only-pepper',
+  githubToken: secret('GITHUB_TOKEN'),
+  ipHashPepper: secret('IP_HASH_PEPPER') ?? 'dev-only-pepper',
   publicUrl: process.env.PUBLIC_URL || undefined,
-  oauthClientId: process.env.GITHUB_OAUTH_CLIENT_ID || undefined,
-  oauthClientSecret: process.env.GITHUB_OAUTH_CLIENT_SECRET || undefined,
+  oauthClientId: secret('GITHUB_OAUTH_CLIENT_ID'),
+  oauthClientSecret: secret('GITHUB_OAUTH_CLIENT_SECRET'),
   adminLogins: (process.env.ADMIN_GITHUB_LOGINS ?? '')
     .split(',')
     .map((s) => s.trim().toLowerCase())
@@ -32,8 +35,8 @@ export const env = {
     process.env.SCHEDULER_SA_EMAIL ?? 'bahu-pala-scheduler@bahu-pala.iam.gserviceaccount.com',
   gcpProject: process.env.GOOGLE_CLOUD_PROJECT ?? 'bahu-pala',
   bqDataset: process.env.BQ_DATASET ?? 'bahu_pala',
-  sessionSecret: process.env.SESSION_SECRET ?? 'dev-only-session-secret',
-  smokeSecret: process.env.SMOKE_SECRET || undefined,
+  sessionSecret: secret('SESSION_SECRET') ?? 'dev-only-session-secret',
+  smokeSecret: secret('SMOKE_SECRET'),
   metricsEnabled: (process.env.METRICS_ENABLED ?? 'true') !== 'false',
 };
 

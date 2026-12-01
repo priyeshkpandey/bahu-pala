@@ -68,3 +68,17 @@ describe('fail-closed configuration and body limits', () => {
     expect(res.status).toBe(413);
   });
 });
+
+describe('secret handling', () => {
+  it('trims trailing newlines from secrets (Secret Manager values often carry one)', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    vi.stubEnv('SMOKE_SECRET', 'abc123\n');
+    vi.stubEnv('GITHUB_TOKEN', 'tok\n');
+    const { env } = await import(/* @vite-ignore */ `${CONFIG}?trim`);
+    expect(env.smokeSecret).toBe('abc123');
+    expect(env.githubToken).toBe('tok');
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+});
