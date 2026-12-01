@@ -1,6 +1,6 @@
 # Methodology
 
-bahu-pala (PR Risk Gate) scores a pull request with **deterministic rules**. No AI model judges your PR. Every number below lives in `src/server/config.ts`; changing one requires updating this file in the same commit. Engine version: see `ENGINE_VERSION`.
+bahu-pala (PR Risk Gate) scores a pull request with **deterministic rules**. No AI model judges your PR: the only LLM use is an admin-only background analysis of review comments (see "Comparison LLM assist"). Every number below lives in `src/server/config.ts`; changing one requires updating this file in the same commit. Engine version: see `ENGINE_VERSION`.
 
 ## Score
 
@@ -74,9 +74,13 @@ For analyzed PRs that already have review comments, we compare **our findings** 
 
 **Buckets, per reviewer class.** _Both_ (a matched pair, counted once from our side). _Ours only_ (our finding, no matching comment) counts **only on PRs where that class actually reviewed**. _Reviewer only, in scope_ and _out of scope_ (a substantive reviewer comment without a match, by category). _Outdated_ (the comment anchor is outdated, so the code changed after it was raised) is excluded from reviewer-only. _Weak match_ is separate.
 
-**Privacy.** Comment text is read in memory only. What is stored: reviewer class, AI product name, author association (member, contributor, none), category, severity, file path, line, match confidence, a public comment URL for auditing, body length and a short hash. Human reviewer logins and comment text are never stored. Responses carrying comment text or diffs are never cached.
+**Privacy.** Comment text is read in memory only (and, when LLM assist is enabled, sent redacted to the model provider, see below). What is stored: reviewer class, AI product name, author association (member, contributor, none), category, severity, file path, line, match confidence, a public comment URL for auditing, body length and a short hash. Human reviewer logins and comment text are never stored. Responses carrying comment text or diffs are never cached.
 
 **Honesty gates.** Ratios are hidden below **20 reviewed PRs** (counts always show). Calibration: admins label sampled matches, categories and findings; precision is shown with its sample size (from n = 20). "Missed" is shorthand: an unmatched finding may be our false positive, and a reviewer-only comment may be irrelevant. Config values (line window, minimum severity, gate) live in `COMPARE` in `src/server/config.ts`.
+
+### Comparison LLM assist (admin-only, off by default)
+
+An optional background pass (`compare-v1`) asks a small LLM to judge whether each review comment is substantive, its category, and which of our findings it is about. Output is enum-only; redacted, truncated public comment text is sent, never stored; code (not the model) caps every match by location (same file and nearby line → strong, same file → medium, otherwise weak; "related" and low confidence lower it one level). Rows are stamped `method='llm'` with provider, model and prompt version and are analysed separately from heuristic rows. Providers: Anthropic `claude-haiku-5-5` and Fireworks models (default chain DeepSeek V4.1 Flash, then Haiku 5.5, sampled at 20%). Budgets: $2/day, $30/month (`LLM` in `src/server/config.ts`); the monthly cap switches the feature off, and any failure, refusal, timeout or invalid output falls back to the heuristic result. Comment text is untrusted data: it is escaped inside the prompt and the model can only return enum values and ids, so it cannot change a match above what location facts allow. Results of the model bake-off: `docs/compare-llm-bakeoff.md`. Never used in public reports or stats. Disclosed on the Privacy page; what is sent: redacted public comment text (≤1,200 chars each), file paths and line numbers, our finding titles and masked evidence, no diffs, no logins, no repository identifiers.
 
 ## Public statistics (home page)
 
@@ -97,7 +101,3 @@ Tiles on the home page are computed hourly from analyses made on this site. They
 Windows are 30 days unless stated. **States**: `live` (gate passed), `baseline` (the pre-launch benchmark corpus has the tile), `hidden`. A tile never blends baseline and live numbers and never shows a zero. **Hysteresis**: once live, a tile stays live until its sample drops below 70% of its minimum.
 
 **Exclusions**: admin, smoke and seed traffic (`synthetic`), failed analyses, cache hits and repeat views (one count per PR version), dependency-bot PRs, repository scans (triage), and more than 5 reports per day from one client (in-memory salted hash, never stored). **Benchmark corpus**: a fixed list of public PRs analyzed once with the same engine (`scripts/build-benchmark-corpus.ts`), published as aggregates only, always labelled "benchmark of N public PRs (month year)". **Holdout**: 10% of visitors (by a hash of the anonymous visitor id) see no statistics so the effect on usage can be measured. These numbers describe PRs analyzed by this tool; they are not a representative survey.
-
-### Comparison LLM assist (admin-only, off by default)
-
-An optional background pass (`compare-v1`) asks a small LLM to judge whether each review comment is substantive, its category, and which of our findings it is about. Output is enum-only; redacted, truncated public comment text is sent, never stored; code (not the model) caps every match by location (same file and nearby line → strong, same file → medium, otherwise weak; "related" and low confidence lower it one level). Rows are stamped `method='llm'` with provider, model and prompt version and are analysed separately from heuristic rows. Budgets: $2/day, $30/month (`LLM.default*` in `src/server/config.ts`); failures fall back to the heuristic. Results of the model bake-off: `docs/compare-llm-bakeoff.md`. Never used in public reports or stats. Disclosed on the Privacy page; what is sent: redacted public comment text (≤1,200 chars each), file paths and line numbers, our finding titles and masked evidence, no diffs, no logins, no repository identifiers.

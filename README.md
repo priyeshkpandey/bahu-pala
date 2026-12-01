@@ -26,6 +26,14 @@ scripts/smoke.sh https://<service-url> --bq
 
 Notes: Cloud Run reserves `/healthz` (use `/health`). If your organization enforces Domain Restricted Sharing, public access needs the project-level override in `infra/org-policy-allow-public.yaml`.
 
+## Admin and LLM assist
+
+- Sign in at `/auth/login` (there is deliberately no link); `/admin*` and `/api/admin/*` return 404 to everyone else. Admins are pinned by numeric GitHub id (`ADMIN_GITHUB_LOGINS`).
+- The Reviewer comparison view has an **LLM assist** panel (chain, sample rate, budgets, kill switch) and a heuristic/LLM source toggle. It is off until enabled; the heuristic comparison always runs and is the fallback. Never used in public reports or stats. Details: [METHODOLOGY.md](METHODOLOGY.md#comparison-llm-assist-admin-only-off-by-default).
+- Keys `ANTHROPIC_API_KEY` and `FIREWORKS_API_KEY` live in Secret Manager and are mounted by the deploy workflow. Budgets default to $2/day and $30/month; hitting the monthly cap turns the feature off.
+- Re-run the model bake-off: `ANTHROPIC_API_KEY=… FIREWORKS_API_KEY=… npx tsx scripts/compare-llm-bakeoff.ts --run --cap 5` (labels in `scripts/bakeoff-golden.json`; writes `docs/compare-llm-bakeoff.md`).
+- Metrics kill switch: set the Firestore flag `METRICS_ENABLED=false` (or use the admin Overview); takes effect within about two minutes.
+
 ## Rotate a secret
 
 ```bash
@@ -55,7 +63,7 @@ For `GITHUB_TOKEN`, create a new fine-grained read-only token and add it with `g
 
 - Typosquat reference lists are short (about 100 names per ecosystem).
 - Home-page statistics show only after live samples pass their gates or a benchmark corpus has been uploaded (`scripts/build-benchmark-corpus.ts`).
-- Not built yet: LLM-assisted reviewer comparison.
+- The LLM-assisted comparison is admin-only and sampled; its accuracy rests on a small bake-off (23 hand-labelled comments), see `docs/compare-llm-bakeoff.md`.
 - Repo scans of very large repositories load slowly (GitHub takes several seconds per 50 PRs) and are capped at the 200 most recently updated open PRs.
 
 Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

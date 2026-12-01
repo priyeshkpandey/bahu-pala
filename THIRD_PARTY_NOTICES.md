@@ -9,4 +9,4 @@ The public UI is built from these MIT-licensed projects (bundled via npm; licens
 | [Tabler Icons](https://github.com/tabler/tabler-icons)                  | MIT         | Icons (generated inline sprite of used icons only)       |
 | [Inter](https://github.com/rsms/inter) via `@fontsource-variable/inter` | SIL OFL 1.1 | Self-hosted variable font (latin subset)                 |
 
-Server/runtime dependencies (Hono, zod, nanoid, Google Cloud client libraries) are MIT or Apache-2.0; see each package's license in `node_modules`.
+Server/runtime dependencies (Hono, zod, nanoid, Google Cloud client libraries, `@anthropic-ai/sdk`, Apache ECharts in the admin bundle) are MIT or Apache-2.0; see each package's license in `node_modules`.

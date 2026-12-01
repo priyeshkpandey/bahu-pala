@@ -47,6 +47,7 @@ Full layout, schemas, API: `02_IMPLEMENTATION_PLAN.md` §2–§5c.
 | Dry-run every BigQuery query                                                                     | `npm run validate-queries`                                                      |
 | Dependency licenses / vulnerabilities                                                            | `npm run license-check` / `npm audit`                                           |
 | Regenerate icon sprite / OG image                                                                | `npm run icons` / `npm run og`                                                  |
+| LLM bake-off (live calls, `--cap` USD)                                                           | `npx tsx scripts/compare-llm-bakeoff.ts --run --cap 5` (`--dump` lists cases)   |
 | Seed synthetic events (`--gcp` publishes)                                                        | `npm run seed`                                                                  |
 | Smoke test a deployment                                                                          | `scripts/smoke.sh <url> [--bq]`                                                 |
 | Deploy                                                                                           | merge to `main` → `.github/workflows/deploy.yml` (Workload Identity Federation) |
@@ -125,7 +126,7 @@ Full layout, schemas, API: `02_IMPLEMENTATION_PLAN.md` §2–§5c.
 | ----------------------- | ------------------------------------------------------ |
 | Product name            | bahu-pala (PR Risk Gate)                               |
 | GCP project / region    | bahu-pala / us-central1                                |
-| Cloud Run service / URL | _TBD (Phase 7)_                                        |
+| Cloud Run service / URL | bahu-pala / https://bahu-pala-32odgqwzbq-uc.a.run.app  |
 | Admin                   | GitHub OAuth allow-list (secret `ADMIN_GITHUB_LOGINS`) |
 | Engine version          | `ENGINE_VERSION` in `src/server/config.ts`             |
 
