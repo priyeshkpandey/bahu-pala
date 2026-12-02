@@ -40,10 +40,15 @@ async function main() {
       .waitFor({ timeout: 90_000 });
     await page.locator('table tbody tr').first().waitFor({ timeout: 90_000 });
     const rows = await page.locator('table tbody tr').count();
-    // let the client's automatic deep analyses (top 10) finish: stop when quiet for 15 s or after 120 s
+    // Let the client's automatic deep analyses (top 10) run. The quiet timer starts NOW (not at script start, which a slow
+    // scan can outlast), we give the first analysis up to 30 s to begin, then stop after 15 s without a new one or at 120 s.
+    lastAnalysisAt = Date.now();
     const start = Date.now();
-    while (Date.now() - start < 120_000 && Date.now() - lastAnalysisAt < 15_000)
+    while (Date.now() - start < 120_000) {
+      const quietFor = Date.now() - lastAnalysisAt;
+      if (analyses === 0 ? Date.now() - start > 30_000 : quietFor > 15_000) break;
       await page.waitForTimeout(1000);
+    }
     const snapshot = new URL(page.url()).pathname;
     console.log(
       JSON.stringify({ repo, rows, deep_analyses: analyses, snapshot: `${app}${snapshot}` }),
