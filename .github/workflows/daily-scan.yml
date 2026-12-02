@@ -6,7 +6,8 @@ name: daily-scan
 # which never triggers a deploy). Run it by hand from the Actions tab ("Run workflow"), optionally with a specific repo.
 on:
   schedule:
-    - cron: "17 5 * * *" # 05:17 UTC daily
+    - cron: "17 5 * * *" # 05:17 UTC daily (primary)
+    - cron: "43 11 * * *" # 11:43 UTC backup: GitHub sometimes drops scheduled runs; skipped if today's scan already happened
   workflow_dispatch:
     inputs:
       repo:
@@ -52,8 +53,20 @@ jobs:
             echo '{"entries":[]}' > "$STATE_DIR/history.json"
           fi
 
+      - name: Skip if today's scan already happened (backup schedule)
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          STATE_FILE: ${{ runner.temp }}/daily-scan-state/history.json
+        run: |
+          if [ "$EVENT" = "schedule" ] && npx tsx scripts/daily-scan/pick.ts done-today; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+            echo "### Daily scan: skipped (already scanned today)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Pick a repository
         id: pick
+        if: steps.gate.outputs.done != 'true'
         env:
           STATE_FILE: ${{ runner.temp }}/daily-scan-state/history.json
         run: |
@@ -62,6 +75,7 @@ jobs:
           echo "Picked: $repo"
 
       - name: Submit through the app UI (headless Chrome)
+        if: steps.gate.outputs.done != 'true'
         env:
           REPO: ${{ steps.pick.outputs.repo }}
         run: |
@@ -74,6 +88,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record the repo (no repeat for 100 days)
+        if: steps.gate.outputs.done != 'true'
         env:
           REPO: ${{ steps.pick.outputs.repo }}
           STATE_FILE: ${{ runner.temp }}/daily-scan-state/history.json

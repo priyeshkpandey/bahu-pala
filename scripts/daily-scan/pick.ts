@@ -1,6 +1,7 @@
 /**
  * Daily scan, step 1/3: choose today's repo.
  *   tsx scripts/daily-scan/pick.ts pick              -> prints "owner/name" (env GITHUB_TOKEN; optional OVERRIDE_REPO)
+ *   tsx scripts/daily-scan/pick.ts done-today        -> exit 0 if a repo was already recorded today (UTC), else exit 1
  *   tsx scripts/daily-scan/pick.ts record owner/name -> appends to the history file (env STATE_FILE)
  *
  * "Most active" = the GitHub Search API has no activity ranking, so the candidates are the 100 most-starred public,
@@ -15,6 +16,7 @@ import {
   daysAgo,
   parseHistory,
   parseRepo,
+  scannedToday,
 } from './lib.ts';
 
 const STATE_FILE = process.env.STATE_FILE ?? 'history.json';
@@ -62,6 +64,7 @@ const hasOpenPr = async (repo: string) => {
 async function main() {
   const [mode, arg] = process.argv.slice(2);
   const now = Date.now();
+  if (mode === 'done-today') process.exit(scannedToday(readHistory(), now) ? 0 : 1);
   if (mode === 'record') {
     const repo = parseRepo(arg ?? '');
     if (!repo) throw new Error('record needs owner/name');
@@ -69,7 +72,7 @@ async function main() {
     console.log(`recorded ${repo}`);
     return;
   }
-  if (mode !== 'pick') throw new Error('usage: pick | record <owner/name>');
+  if (mode !== 'pick') throw new Error('usage: pick | done-today | record <owner/name>');
   const override = parseRepo(process.env.OVERRIDE_REPO ?? '');
   if (process.env.OVERRIDE_REPO?.trim() && !override)
     throw new Error('OVERRIDE_REPO is not a valid owner/name or github.com URL');

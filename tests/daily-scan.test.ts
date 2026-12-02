@@ -7,6 +7,7 @@ import {
   parseRepo,
   pruneHistory,
   recentlyUsed,
+  scannedToday,
   shuffle,
 } from '../scripts/daily-scan/lib.ts';
 
@@ -58,6 +59,12 @@ describe('daily scan helpers', () => {
     expect(checked).not.toContain('a/used'); // never even queried
     expect(await chooseRepo(['a/used'], h, NOW, Math.random, ok)).toBeNull();
     expect(await chooseRepo([], h, NOW, Math.random, ok)).toBeNull();
+  });
+
+  it('scannedToday is true only for an entry dated today (UTC)', () => {
+    expect(scannedToday({ entries: [{ repo: 'a/b', date: day(1) }] }, NOW)).toBe(false);
+    expect(scannedToday({ entries: [{ repo: 'a/b', date: day(0) }] }, NOW)).toBe(true);
+    expect(scannedToday({ entries: [] }, NOW)).toBe(false);
   });
 
   it('shuffle is a permutation, deterministic for a given generator', () => {

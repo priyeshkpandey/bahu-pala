@@ -36,7 +36,7 @@ Notes: Cloud Run reserves `/healthz` (use `/health`). If your organization enfor
 
 ## Daily scan job
 
-`.github/workflows/daily-scan.yml` runs every day at 05:17 UTC (and on demand: Actions tab → daily-scan → Run workflow, optionally with a repo or another app URL). It picks one public repository and submits it through the app's real UI in headless Chrome (home page input + Analyze), waits for the triage queue and the automatic deep analyses, and uploads a screenshot.
+`.github/workflows/daily-scan.yml` runs every day at 05:17 UTC, with a backup slot at 11:43 UTC that is skipped if the day's scan already happened (GitHub sometimes drops scheduled runs), and on demand (Actions tab → daily-scan → Run workflow, optionally with a repo or another app URL; manual runs always scan). It picks one public repository and submits it through the app's real UI in headless Chrome (home page input + Analyze), waits for the triage queue and the automatic deep analyses, and uploads a screenshot.
 
 - **Candidates:** the 100 most-starred public, non-fork, non-archived repos pushed in the last 7 days. GitHub's search API has no activity ranking, so this is a proxy for "most active". A random eligible repo with at least one open PR is chosen.
 - **No repeats:** a repo is never reused within 100 days. History lives in `history.json` on the `daily-scan-state` branch (pushing it does not trigger a deploy). Delete an entry there to allow a repo sooner.

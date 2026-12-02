@@ -38,6 +38,10 @@ export const recentlyUsed = (
   days = NO_REPEAT_DAYS,
 ): boolean => pruneHistory(h, now, days).entries.some((e) => key(e.repo) === key(repo));
 
+/** True if any repo was already recorded for this UTC day (used by the backup schedule to avoid a second scan). */
+export const scannedToday = (h: History, now: number): boolean =>
+  h.entries.some((e) => e.date === isoDay(now));
+
 export function addEntry(h: History, repo: string, now: number): History {
   return pruneHistory({ entries: [...h.entries, { repo, date: isoDay(now) }] }, now);
 }
