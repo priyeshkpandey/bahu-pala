@@ -40,8 +40,15 @@ async function main() {
       .waitFor({ timeout: 90_000 });
     await page.locator('table tbody tr').first().waitFor({ timeout: 90_000 });
     const rows = await page.locator('table tbody tr').count();
-    // Let the client's automatic deep analyses (top 10) run. The quiet timer starts NOW (not at script start, which a slow
-    // scan can outlast), we give the first analysis up to 30 s to begin, then stop after 15 s without a new one or at 120 s.
+    // The app loads the queue page by page (50 PRs per page, up to 200; big repos take minutes) and starts the automatic deep
+    // analyses of the top 10 only AFTER paging finishes. So: 1) wait while "Loading pull requests" is shown (max 5 min),
+    // 2) give the first analysis 30 s to begin, 3) stop after 15 s without a new analysis (hard cap 120 s for this phase).
+    const loading = page.getByText(/loading pull requests/i);
+    const pagingStart = Date.now();
+    while (Date.now() - pagingStart < 300_000 && (await loading.isVisible().catch(() => false))) {
+      await page.waitForTimeout(1000);
+    }
+    const pagingSeconds = Math.round((Date.now() - pagingStart) / 1000);
     lastAnalysisAt = Date.now();
     const start = Date.now();
     while (Date.now() - start < 120_000) {
@@ -51,7 +58,13 @@ async function main() {
     }
     const snapshot = new URL(page.url()).pathname;
     console.log(
-      JSON.stringify({ repo, rows, deep_analyses: analyses, snapshot: `${app}${snapshot}` }),
+      JSON.stringify({
+        repo,
+        rows,
+        paging_seconds: pagingSeconds,
+        deep_analyses: analyses,
+        snapshot: `${app}${snapshot}`,
+      }),
     );
     await page.screenshot({ path: 'daily-scan-out/result.png', fullPage: false });
   } catch (e) {
