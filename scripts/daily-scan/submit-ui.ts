@@ -21,10 +21,12 @@ async function main() {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   let analyses = 0;
+  let analysesOk = 0;
   let lastAnalysisAt = Date.now();
   page.on('response', (r) => {
     if (r.url().endsWith('/api/analyze') && r.request().method() === 'POST') {
       analyses++;
+      if (r.ok()) analysesOk++;
       lastAnalysisAt = Date.now();
     }
   });
@@ -63,10 +65,17 @@ async function main() {
         rows,
         paging_seconds: pagingSeconds,
         deep_analyses: analyses,
+        deep_ok: analysesOk,
+        deep_failed: analyses - analysesOk,
         snapshot: `${app}${snapshot}`,
       }),
     );
     await page.screenshot({ path: 'daily-scan-out/result.png', fullPage: false });
+    // Fail the job when deep analyses were attempted and none succeeded (the app or GitHub is unhealthy).
+    if (analyses > 0 && analysesOk === 0) {
+      console.error('All deep analyses failed.');
+      process.exitCode = 1;
+    }
   } catch (e) {
     await page.screenshot({ path: 'daily-scan-out/failure.png' }).catch(() => {});
     console.error(`UI submission failed for ${repo}: ${(e as Error).message.split('\n')[0]}`);
