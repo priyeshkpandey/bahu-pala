@@ -1,6 +1,9 @@
 import type { AuditEntry, CompareLabel, Flags, LlmUsage, ScanDoc, Store } from './store.ts';
 
 export class MemoryStore implements Store {
+  /** `now` is injectable so tests with a fixed clock never drift against real time (TTL checks use it). */
+  constructor(private readonly now: () => number = Date.now) {}
+
   private reports = new Map<string, unknown>();
   private scans = new Map<string, ScanDoc>();
   private scanKeys = new Map<string, { scan_id: string; created_at: number }>();
@@ -46,14 +49,14 @@ export class MemoryStore implements Store {
   >();
   async getLlmCache(key: string) {
     const hit = this.llmCache.get(key);
-    return hit && hit.expireAt > Date.now() ? hit : undefined;
+    return hit && hit.expireAt > this.now() ? hit : undefined;
   }
   async putLlmCache(
     key: string,
     value: { output: unknown; provider: string; model: string; promptVersion: string },
     ttlMs: number,
   ) {
-    this.llmCache.set(key, { ...value, expireAt: Date.now() + ttlMs });
+    this.llmCache.set(key, { ...value, expireAt: this.now() + ttlMs });
   }
   private statsDocs = new Map<string, Record<string, unknown>>();
   async getStatsDoc(id: 'current' | 'baseline') {
@@ -90,7 +93,7 @@ export class MemoryStore implements Store {
   }
   async getScan(id: string) {
     const s = this.scans.get(id);
-    return s && s.expire_at > Date.now() ? structuredClone(s) : undefined;
+    return s && s.expire_at > this.now() ? structuredClone(s) : undefined;
   }
   async putScan(id: string, scan: ScanDoc) {
     this.scans.set(id, structuredClone(scan));
@@ -104,14 +107,14 @@ export class MemoryStore implements Store {
   async getCache(key: string) {
     const hit = this.cache.get(key);
     if (!hit) return undefined;
-    if (hit.expireAt < Date.now()) {
+    if (hit.expireAt < this.now()) {
       this.cache.delete(key);
       return undefined;
     }
     return { etag: hit.etag, body: hit.body, fetchedAt: hit.fetchedAt };
   }
   async putCache(key: string, value: { etag?: string; body: unknown }, ttlMs = 24 * 3600_000) {
-    const now = Date.now();
+    const now = this.now();
     this.cache.set(key, { ...value, fetchedAt: now, expireAt: now + ttlMs });
   }
   async getFlags() {

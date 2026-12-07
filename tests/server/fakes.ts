@@ -94,7 +94,7 @@ export function makeDeps(
   clock = { t: Date.parse('2026-11-30T12:00:00Z') },
   sinkOverride?: EventSink,
 ) {
-  const store = new MemoryStore();
+  const store = new MemoryStore(() => clock.t);
   const sink = sinkOverride ?? new MemorySink();
   const deps: Deps = {
     store,
