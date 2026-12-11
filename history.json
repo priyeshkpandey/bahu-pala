@@ -43,6 +43,10 @@
     {
       "repo": "rustdesk/rustdesk",
       "date": "2026-12-10"
+    },
+    {
+      "repo": "sherlock-project/sherlock",
+      "date": "2026-12-11"
     }
   ]
 }
