@@ -47,6 +47,10 @@
     {
       "repo": "sherlock-project/sherlock",
       "date": "2026-12-11"
+    },
+    {
+      "repo": "vercel/next.js",
+      "date": "2026-12-12"
     }
   ]
 }
