@@ -51,6 +51,10 @@
     {
       "repo": "vercel/next.js",
       "date": "2026-12-12"
+    },
+    {
+      "repo": "anomalyco/opencode",
+      "date": "2026-12-13"
     }
   ]
 }
