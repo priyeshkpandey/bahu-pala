@@ -55,6 +55,10 @@
     {
       "repo": "anomalyco/opencode",
       "date": "2026-12-13"
+    },
+    {
+      "repo": "flutter/flutter",
+      "date": "2026-12-14"
     }
   ]
 }
