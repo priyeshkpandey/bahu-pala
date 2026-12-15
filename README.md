@@ -41,6 +41,7 @@ Notes: Cloud Run reserves `/healthz` (use `/health`). If your organization enfor
 - **Candidates:** the 100 most-starred public, non-fork, non-archived repos pushed in the last 7 days. GitHub's search API has no activity ranking, so this is a proxy for "most active". A random eligible repo with at least one open PR is chosen.
 - **No repeats:** a repo is never reused within 100 days. History lives in `history.json` on the `daily-scan-state` branch (pushing it does not trigger a deploy). Delete an entry there to allow a repo sooner.
 - **Traffic:** ordinary visitor traffic (no smoke secret), so it counts in the app's stats like any visitor (scans are triage and never feed public stats; the automatic deep analyses can, subject to the 5-per-day-per-client cap).
+- **Reading a run:** the step prints `{repo, rows, paging_seconds, deep_analyses, deep_ok, deep_failed, snapshot}`; the job fails if the queue does not render or every deep analysis failed. Large repos spend minutes paging before the deep analyses start. A tiny repo legitimately ends in under a minute.
 - Code: `scripts/daily-scan/` (`lib.ts` pure logic, `pick.ts`, `submit-ui.ts`), tests in `tests/daily-scan.test.ts`.
 
 ## Rotate a secret
