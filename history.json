@@ -59,6 +59,10 @@
     {
       "repo": "flutter/flutter",
       "date": "2026-12-14"
+    },
+    {
+      "repo": "tensorflow/tensorflow",
+      "date": "2026-12-15"
     }
   ]
 }
