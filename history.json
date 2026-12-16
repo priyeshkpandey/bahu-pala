@@ -63,6 +63,10 @@
     {
       "repo": "tensorflow/tensorflow",
       "date": "2026-12-15"
+    },
+    {
+      "repo": "electron/electron",
+      "date": "2026-12-16"
     }
   ]
 }
