@@ -67,6 +67,10 @@
     {
       "repo": "electron/electron",
       "date": "2026-12-16"
+    },
+    {
+      "repo": "rasbt/LLMs-from-scratch",
+      "date": "2026-12-17"
     }
   ]
 }
