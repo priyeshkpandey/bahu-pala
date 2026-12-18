@@ -71,6 +71,10 @@
     {
       "repo": "rasbt/LLMs-from-scratch",
       "date": "2026-12-17"
+    },
+    {
+      "repo": "mrdoob/three.js",
+      "date": "2026-12-18"
     }
   ]
 }
