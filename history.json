@@ -75,6 +75,10 @@
     {
       "repo": "mrdoob/three.js",
       "date": "2026-12-18"
+    },
+    {
+      "repo": "ggml-org/llama.cpp",
+      "date": "2026-12-19"
     }
   ]
 }
