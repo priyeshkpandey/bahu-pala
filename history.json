@@ -79,6 +79,10 @@
     {
       "repo": "ggml-org/llama.cpp",
       "date": "2026-12-19"
+    },
+    {
+      "repo": "nodejs/node",
+      "date": "2026-12-20"
     }
   ]
 }
