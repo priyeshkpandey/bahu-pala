@@ -83,6 +83,10 @@
     {
       "repo": "nodejs/node",
       "date": "2026-12-20"
+    },
+    {
+      "repo": "f/prompts.chat",
+      "date": "2026-12-21"
     }
   ]
 }
