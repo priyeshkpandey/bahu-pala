@@ -91,6 +91,10 @@
     {
       "repo": "openai/codex",
       "date": "2026-12-22"
+    },
+    {
+      "repo": "Shubhamsaboo/awesome-llm-apps",
+      "date": "2026-12-23"
     }
   ]
 }
