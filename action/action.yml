@@ -1,0 +1,32 @@
+name: "PR Risk Gate"
+description: "Deterministic, explainable risk report on every pull request: where to review first, hallucinated dependencies, leaked secrets, weakened tests. No LLM, no code leaves your runner."
+author: "bahu-pala"
+branding:
+  icon: "shield"
+  color: "blue"
+inputs:
+  github-token:
+    description: "Token used to read the pull request and post the comment. The default workflow token is enough."
+    default: ${{ github.token }}
+  comment:
+    description: 'Post (and keep updating) one comment on the pull request. Set to "false" to only write the job summary.'
+    default: "true"
+  fail-on:
+    description: "Fail the check when the risk band is at least this level: none, moderate, high, critical."
+    default: "none"
+  pr-number:
+    description: "Pull request number. Only needed when the workflow is not triggered by a pull_request event."
+    default: ""
+  registry-checks:
+    description: 'Look up new dependencies on npm, PyPI, crates.io and the Go proxy to catch packages that do not exist or are brand new. Set to "false" to stay fully offline from registries.'
+    default: "true"
+outputs:
+  score:
+    description: "Risk score 0-100"
+  band:
+    description: "Low, Moderate, High or Critical"
+  findings:
+    description: "Number of findings"
+runs:
+  using: "node24"
+  main: "dist/index.js"

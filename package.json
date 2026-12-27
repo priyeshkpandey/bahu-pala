@@ -23,7 +23,8 @@
     "e2e": "playwright test",
     "loadtest": "tsx scripts/loadtest.ts",
     "license-check": "tsx scripts/license-check.ts",
-    "og": "tsx scripts/build-og.ts"
+    "og": "tsx scripts/build-og.ts",
+    "build:action": "tsx scripts/build-action.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.15.0",
@@ -47,6 +48,7 @@
     "@tabler/icons": "3.54.0",
     "@types/node": "^26.6.11",
     "bootstrap": "5.3.9",
+    "esbuild": "0.28.2",
     "purgecss": "9.1.0",
     "sass": "1.108.2",
     "tsx": "^4.23.15",

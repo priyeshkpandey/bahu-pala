@@ -12,3 +12,4 @@ benchmark/.ai-cache.json
 test-results/
 daily-scan-out/
 scan-result.json
+!action/dist/

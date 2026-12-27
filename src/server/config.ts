@@ -1,9 +1,12 @@
 // Single home for weights, thresholds and flags. Core imports these as data.
 // Changing any weight/threshold/band => update METHODOLOGY.md in the same commit.
 // Load .env for local dev (no-op in prod, where Cloud Run injects env/secrets). Must run before `env` is read.
-try {
-  process.loadEnvFile('.env');
-} catch {}
+// Never in the GitHub Action: the runner's checkout may hold the user's own .env.
+if (process.env.GITHUB_ACTIONS !== 'true') {
+  try {
+    process.loadEnvFile('.env');
+  } catch {}
+}
 
 export const ENGINE_VERSION = '0.1.0';
 

@@ -19,6 +19,7 @@
     "src",
     "tests",
     "scripts",
+    "action",
     "vite.config.ts",
     "vite.admin.config.ts",
     "vitest.config.ts"
