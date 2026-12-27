@@ -9,7 +9,6 @@ const REFERENCE_PRS = [
   'https://github.com/flutter/flutter/pull/196758',
 ];
 const REPOS = [
-  'https://github.com/honojs/website',
   'https://github.com/octocat/linguist',
   'https://github.com/honojs/hono',
 ];

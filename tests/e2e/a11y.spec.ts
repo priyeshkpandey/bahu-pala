@@ -43,7 +43,7 @@ test.describe('accessibility (axe)', () => {
     await page.goto('/');
     await page
       .getByLabel(/public github pull request or repository url/i)
-      .fill('https://github.com/honojs/website');
+      .fill('https://github.com/honojs/hono');
     await page.getByRole('button', { name: /analyze/i }).click();
     await expect(page.locator('table tbody tr').first()).toBeVisible({ timeout: 60_000 });
     await scan(page, 'repo queue');
