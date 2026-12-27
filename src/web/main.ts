@@ -170,6 +170,20 @@ document.addEventListener('click', (e) => {
     void route();
   }
 });
+// Funnel instrumentation: data-cta elements and external links (host only; paths could name repos).
+document.addEventListener('click', (e) => {
+  try {
+    const t = e.target as Element | null;
+    const view = location.pathname.split('/')[1] || 'home';
+    const cta = t?.closest?.('[data-cta]')?.getAttribute('data-cta');
+    if (cta) track('cta_click', { id: cta.slice(0, 30), view: view.slice(0, 20) });
+    const a = t?.closest?.('a[href^="http"]') as HTMLAnchorElement | null;
+    if (a && a.host !== location.host)
+      track('outbound_click', { host: a.host.slice(0, 60), view: view.slice(0, 20) });
+  } catch {
+    // metrics must never break the UI
+  }
+});
 document.getElementById('brand')?.addEventListener('click', (e) => {
   e.preventDefault();
   history.pushState({}, '', '/');

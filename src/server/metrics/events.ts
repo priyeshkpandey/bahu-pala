@@ -70,6 +70,9 @@ export const CLIENT_EVENTS = {
   stat_share: z.object({ id: s(4), method: s(10) }),
   methodology_open: z.object({ from: s(20) }),
   ticker_view: z.object({}),
+  // Generic funnel hooks: any element with data-cta="id" (install Action, pricing, digest...) and any external link (host only, never a path).
+  cta_click: z.object({ id: s(30), view: s(20) }),
+  outbound_click: z.object({ host: s(60), view: s(20) }),
   metrics_dropped: z.object({ count: n }),
 } as const;
 

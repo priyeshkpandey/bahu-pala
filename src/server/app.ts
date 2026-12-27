@@ -138,9 +138,10 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
 
   app.post('/api/analyze', async (c) => {
     const synthetic = deps.metrics.isSynthetic(c.req.raw.headers);
+    const source = deps.metrics.sourceOf(c.req.raw.headers);
     const r = trusted(c) ? ({ ok: true } as const) : analyses.take(who(c));
     if (!r.ok) {
-      after(() => deps.metrics.emit('rate_limited', { scope: 'analyze' }, { synthetic }));
+      after(() => deps.metrics.emit('rate_limited', { scope: 'analyze' }, { synthetic, source }));
       throw new ApiError(
         'RATE_LIMITED',
         'Analysis limit reached. Try again in a few minutes.',
@@ -172,7 +173,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
             partial: result.report.partial,
             checks_fired: result.report.checksFired,
           },
-          { report_id: result.id, synthetic },
+          { report_id: result.id, synthetic, source },
         );
         // Reviewer comparison runs off the user path; failures are swallowed.
         if (trace.stored && trace.meta)
@@ -182,6 +183,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
         m.emit('analyze_success', analyzeSuccessProps(result.report, result.cached, withinCap), {
           report_id: result.id,
           synthetic,
+          source,
         });
       });
       return response;
@@ -196,7 +198,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
             stage: Object.keys(col.stages).at(-1) ?? 'validate',
             total_ms: col.totalMs(),
           },
-          { synthetic },
+          { synthetic, source },
         );
       });
       throw e;
@@ -218,6 +220,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
     const status = deps.metrics.ingest(body, {
       ua: c.req.header('user-agent'),
       synthetic: deps.metrics.isSynthetic(c.req.raw.headers),
+      source: deps.metrics.sourceOf(c.req.raw.headers),
     });
     if (status === 400) throw new ApiError('INVALID_EVENTS', 'Invalid event batch.');
     return c.body(null, 204);
@@ -225,23 +228,25 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
 
   app.post('/api/repo/scan', async (c) => {
     const synthetic = deps.metrics.isSynthetic(c.req.raw.headers);
+    const source = deps.metrics.sourceOf(c.req.raw.headers);
     const r = trusted(c) ? ({ ok: true } as const) : scans.take(who(c));
     if (!r.ok) {
-      after(() => deps.metrics.emit('rate_limited', { scope: 'scan' }, { synthetic }));
+      after(() => deps.metrics.emit('rate_limited', { scope: 'scan' }, { synthetic, source }));
       throw new ApiError(
         'TOO_MANY_SCANS',
         'Scan limit reached. Try again in a few minutes.',
         r.retryAfterSec,
       );
     }
-    return scanRoute(c, synthetic, async (info) =>
+    return scanRoute(c, { synthetic, source }, async (info) =>
       startScan(deps, await c.req.json().catch(() => ({})), info),
     );
   });
 
   app.get('/api/repo/scan/:id', async (c) => {
     const synthetic = deps.metrics.isSynthetic(c.req.raw.headers);
-    return scanRoute(c, synthetic, (info) =>
+    const source = deps.metrics.sourceOf(c.req.raw.headers);
+    return scanRoute(c, { synthetic, source }, (info) =>
       nextPage(deps, c.req.param('id'), c.req.query('cursor'), info),
     );
   });
@@ -253,7 +258,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
 
   async function scanRoute(
     c: Context,
-    synthetic: boolean,
+    meta: { synthetic: boolean; source?: 'scan' },
     run: (info: ScanInfo) => Promise<unknown>,
   ) {
     const t0 = performance.now();
@@ -266,7 +271,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
           deps.metrics.emit(
             'repo_scan_success',
             scanSuccessProps(info.scan, info, Math.round(performance.now() - t0)),
-            { synthetic },
+            meta,
           );
       });
       return response;
@@ -275,7 +280,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
         deps.metrics.emit(
           'repo_scan_error',
           { code: e instanceof ApiError ? e.code : 'UPSTREAM_ERROR' },
-          { synthetic },
+          meta,
         ),
       );
       throw e;

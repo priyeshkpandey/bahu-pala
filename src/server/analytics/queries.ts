@@ -12,10 +12,12 @@ export interface QueryDef {
   params: Record<string, ParamType>;
 }
 
+/** Organic traffic: not synthetic and not the daily-scan job (`_src` = 'scan'). Public-stats queries keep scan traffic (owner decision D-32). */
+const ORGANIC = `(NOT IFNULL(synthetic, FALSE) AND IFNULL(JSON_VALUE(props, '$._src'), '') <> 'scan')`;
 const RANGE = { from: 'DATE', to: 'DATE', synth: 'BOOL' } as const;
 const E = (extra = '') => `WITH e AS (
   SELECT * FROM \${EVENTS}
-  WHERE DATE(ts) BETWEEN @from AND @to AND (@synth OR NOT IFNULL(synthetic, FALSE)) ${extra}
+  WHERE DATE(ts) BETWEEN @from AND @to AND (@synth OR ${ORGANIC}) ${extra}
   QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY ts) = 1
 )`;
 const J = (path: string) => `JSON_VALUE(props, '$.${path}')`;
@@ -55,7 +57,7 @@ FROM e GROUP BY day ORDER BY day`),
   'overview.kpis': q(
     `WITH e AS (
   SELECT * FROM \${EVENTS}
-  WHERE DATE(ts) BETWEEN DATE_SUB(@to, INTERVAL 29 DAY) AND @to AND (@synth OR NOT IFNULL(synthetic, FALSE))
+  WHERE DATE(ts) BETWEEN DATE_SUB(@to, INTERVAL 29 DAY) AND @to AND (@synth OR ${ORGANIC})
   QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY ts) = 1
 )
 SELECT COUNT(DISTINCT IF(DATE(ts) = @to, visitor_id, NULL)) AS dau,
@@ -70,7 +72,7 @@ FROM e`,
   'overview.newret': q(
     `WITH v AS (
   SELECT visitor_id, MIN(DATE(ts)) AS first_day, MAX(DATE(ts)) AS last_day FROM \${EVENTS}
-  WHERE DATE(ts) BETWEEN DATE_SUB(@from, INTERVAL 90 DAY) AND @to AND visitor_id IS NOT NULL AND (@synth OR NOT IFNULL(synthetic, FALSE))
+  WHERE DATE(ts) BETWEEN DATE_SUB(@from, INTERVAL 90 DAY) AND @to AND visitor_id IS NOT NULL AND (@synth OR ${ORGANIC})
   GROUP BY visitor_id
 )
 SELECT COUNTIF(first_day >= @from) AS new_visitors, COUNTIF(first_day < @from) AS returning_visitors FROM v WHERE last_day >= @from`,
@@ -116,7 +118,7 @@ FROM e WHERE session_id IS NOT NULL GROUP BY 1 ORDER BY visit DESC`),
   'retention.cohorts': q(
     `WITH v AS (
   SELECT DISTINCT visitor_id, DATE(ts) AS d FROM \${EVENTS}
-  WHERE DATE(ts) >= DATE_SUB(@from, INTERVAL 60 DAY) AND visitor_id IS NOT NULL AND NOT IFNULL(gpc, FALSE) AND (@synth OR NOT IFNULL(synthetic, FALSE))
+  WHERE DATE(ts) >= DATE_SUB(@from, INTERVAL 60 DAY) AND visitor_id IS NOT NULL AND NOT IFNULL(gpc, FALSE) AND (@synth OR ${ORGANIC})
 ), f AS (SELECT visitor_id, MIN(d) AS first_day FROM v GROUP BY 1)
 SELECT f.first_day AS cohort, COUNT(DISTINCT f.visitor_id) AS size,
   COUNT(DISTINCT IF(DATE_DIFF(v.d, f.first_day, DAY) = 1, v.visitor_id, NULL)) AS d1,
@@ -293,7 +295,7 @@ FROM (
   'compare.coverage': q(
     `${R()}, a AS (
   SELECT DISTINCT report_id FROM \${EVENTS}
-  WHERE DATE(ts) BETWEEN @from AND @to AND name = 'api_analyze' AND (@synth OR NOT IFNULL(synthetic, FALSE)) AND report_id IS NOT NULL
+  WHERE DATE(ts) BETWEEN @from AND @to AND name = 'api_analyze' AND (@synth OR ${ORGANIC}) AND report_id IS NOT NULL
 ), c AS (
   SELECT report_id, LOGICAL_OR(reviewer_class = 'human' AND reviewer_present) AS h, LOGICAL_OR(reviewer_class = 'ai' AND reviewer_present) AS ai FROM r GROUP BY 1
 )

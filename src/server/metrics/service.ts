@@ -68,8 +68,13 @@ export class MetricsService {
     return Boolean(s) && typeof given === 'string' && safeEqual(given, s as string);
   }
 
+  /** Daily-scan job traffic (header `x-traffic-source: scan`): real visitors, but excluded from organic dashboards. */
+  sourceOf(headers: { get(name: string): string | null | undefined }): 'scan' | undefined {
+    return headers.get('x-traffic-source')?.trim().toLowerCase() === 'scan' ? 'scan' : undefined;
+  }
+
   /** Validates and enriches a client batch. Returns 400 only for malformed envelopes. */
-  ingest(body: unknown, req: { ua?: string; synthetic: boolean }): 204 | 400 {
+  ingest(body: unknown, req: { ua?: string; synthetic: boolean; source?: 'scan' }): 204 | 400 {
     try {
       const parsed = BatchSchema.safeParse(body);
       if (!parsed.success) return 400;
@@ -112,7 +117,7 @@ export class MetricsService {
           gpc: ctx.gpc ?? false,
           exp_stats: ctx.exp_stats ?? null,
           synthetic: req.synthetic,
-          props: JSON.stringify(props.data),
+          props: JSON.stringify(req.source ? { ...props.data, _src: req.source } : props.data),
         });
       }
       if (rows.length > 0) this.sink.write(rows);
@@ -126,7 +131,7 @@ export class MetricsService {
   emit(
     name: string,
     props: Record<string, unknown>,
-    extra: { report_id?: string; synthetic?: boolean } = {},
+    extra: { report_id?: string; synthetic?: boolean; source?: 'scan' } = {},
   ): void {
     try {
       if (!this.enabled()) return;
@@ -138,7 +143,7 @@ export class MetricsService {
           name,
           report_id: extra.report_id ?? null,
           synthetic: extra.synthetic ?? false,
-          props: JSON.stringify(props),
+          props: JSON.stringify(extra.source ? { ...props, _src: extra.source } : props),
         },
       ]);
     } catch {

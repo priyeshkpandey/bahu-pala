@@ -257,3 +257,28 @@ describe('EventBuffer', () => {
     expect(got).toEqual(['3', '4', '5', '6', '7']);
   });
 });
+
+describe('traffic source tagging (daily scan)', () => {
+  it('stamps _src=scan on client rows when x-traffic-source: scan is sent, not otherwise', async () => {
+    const { app, sink } = setup();
+    await sendEv(app, batch([ev('page_view', { view: 'home' })]), { 'x-traffic-source': 'scan' });
+    await sendEv(app, batch([ev('page_view', { view: 'home' })]));
+    const [scan, organic] = sink.rows.events as EventRow[];
+    expect(JSON.parse(scan?.props ?? '{}')._src).toBe('scan');
+    expect(JSON.parse(organic?.props ?? '{}')._src).toBeUndefined();
+    expect(scan?.synthetic).toBe(false);
+  });
+
+  it('accepts cta_click and outbound_click and rejects extra junk shapes', async () => {
+    const { app, sink } = setup();
+    await sendEv(
+      app,
+      batch([
+        ev('cta_click', { id: 'install-action', view: 'home' }),
+        ev('outbound_click', { host: 'github.com', view: 'r' }),
+        ev('cta_click', { nope: 1 }),
+      ]),
+    );
+    expect(sink.rows.events).toHaveLength(2);
+  });
+});

@@ -20,6 +20,8 @@ async function main() {
   mkdirSync('daily-scan-out', { recursive: true });
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  // Marks every request (page, API, telemetry) as the daily-scan job so organic dashboards can exclude it.
+  await page.setExtraHTTPHeaders({ 'x-traffic-source': 'scan' });
   let analyses = 0;
   let analysesOk = 0;
   let lastAnalysisAt = Date.now();
