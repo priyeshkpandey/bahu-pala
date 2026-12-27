@@ -21,10 +21,12 @@ jobs:
   risk:
     runs-on: ubuntu-latest
     steps:
-      - uses: priyeshkpandey/bahu-pala/action@main
+      - uses: priyeshkpandey/bahu-pala/action@v1
 ```
 
-No checkout step is needed and the Action never runs PR code.
+No checkout step is needed and the Action never runs PR code. For maximum safety pin to a full commit SHA instead of `@v1` (the Action's own check will flag unpinned third-party actions).
+
+**See it live:** [a real PR with the report comment](https://github.com/priyeshkpandey/alumnium-experiments/pull/1) (workflow file: [`pr-risk-gate.yml`](https://github.com/priyeshkpandey/alumnium-experiments/blob/main/.github/workflows/pr-risk-gate.yml)).
 
 ## Inputs
 
