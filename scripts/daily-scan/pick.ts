@@ -4,19 +4,21 @@
  *   tsx scripts/daily-scan/pick.ts done-today        -> exit 0 if a repo was already recorded today (UTC), else exit 1
  *   tsx scripts/daily-scan/pick.ts record owner/name -> appends to the history file (env STATE_FILE)
  *
- * "Most active" = the GitHub Search API has no activity ranking, so the candidates are the 100 most-starred public,
- * non-fork, non-archived repos that were pushed in the last 7 days (documented in the README). A repo is skipped if it was
+ * Candidates are stratified (random star tier x language per day) public, non-fork, non-archived repos pushed in the last
+ * 7 days, newest first (GitHub Search has no activity ranking; documented in the README). A repo is skipped if it was
  * used in the last 100 days or has no open pull requests (nothing to triage).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  ACTIVE_WINDOW_DAYS,
   addEntry,
   chooseRepo,
-  daysAgo,
+  fallbackStrata,
   parseHistory,
   parseRepo,
+  pickStratum,
+  type Stratum,
   scannedToday,
+  stratumQuery,
 } from './lib.ts';
 
 const STATE_FILE = process.env.STATE_FILE ?? 'history.json';
@@ -44,10 +46,10 @@ function readHistory() {
   }
 }
 
-async function candidates(now: number): Promise<string[]> {
-  const q = `pushed:>=${daysAgo(now, ACTIVE_WINDOW_DAYS)} fork:false archived:false is:public stars:>=100`;
+async function candidates(now: number, st: Stratum): Promise<string[]> {
+  const q = stratumQuery(st, now);
   const j = (await gh(
-    `/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=100`,
+    `/search/repositories?q=${encodeURIComponent(q)}&sort=updated&order=desc&per_page=100`,
   )) as {
     items?: Array<{ full_name?: string }>;
   };
@@ -77,14 +79,21 @@ async function main() {
   if (process.env.OVERRIDE_REPO?.trim() && !override)
     throw new Error('OVERRIDE_REPO is not a valid owner/name or github.com URL');
   if (override) return void console.log(override);
-  const list = await candidates(now);
-  if (list.length === 0) throw new Error('no candidate repositories returned');
-  const repo = await chooseRepo(list, readHistory(), now, Math.random, hasOpenPr);
-  if (!repo)
-    throw new Error(
-      `no eligible repository among ${list.length} candidates (all used in the last 100 days or without open PRs)`,
-    );
-  console.log(repo);
+  // Stratified: random star tier x language per day; fall back to the same tier in any language, then the most famous tier.
+  for (const st of fallbackStrata(pickStratum(Math.random))) {
+    const list = await candidates(now, st).catch(() => []);
+    if (list.length === 0) continue;
+    const repo = await chooseRepo(list, readHistory(), now, Math.random, hasOpenPr);
+    if (repo) {
+      console.error(
+        `stratum: ${st.tier.name} ${st.language ?? 'any language'} (${list.length} candidates)`,
+      );
+      return void console.log(repo);
+    }
+  }
+  throw new Error(
+    'no eligible repository in any stratum (all used in the last 100 days or without open PRs)',
+  );
 }
 main().catch((e) => {
   console.error(String((e as Error).message));

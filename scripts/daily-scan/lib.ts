@@ -95,3 +95,51 @@ export async function chooseRepo(
   }
   return null;
 }
+
+/**
+ * Stratified sampling (so the public stats are not just the most famous repos): a star tier x a language, both chosen
+ * at random per day. Tiers are star ranges; "language: undefined" means any language.
+ */
+export const STAR_TIERS = [
+  { name: 'emerging', range: '100..999' },
+  { name: 'established', range: '1000..4999' },
+  { name: 'popular', range: '5000..19999' },
+  { name: 'famous', range: '>=20000' },
+] as const;
+export const LANGUAGES = [
+  'TypeScript',
+  'JavaScript',
+  'Python',
+  'Go',
+  'Rust',
+  'Java',
+  'C#',
+  'C++',
+  'Ruby',
+  'PHP',
+  'Kotlin',
+  'Swift',
+] as const;
+export interface Stratum {
+  tier: (typeof STAR_TIERS)[number];
+  language?: string;
+}
+
+export function pickStratum(rand: () => number): Stratum {
+  const tier = STAR_TIERS[Math.floor(rand() * STAR_TIERS.length)] as Stratum['tier'];
+  const language = LANGUAGES[Math.floor(rand() * LANGUAGES.length)];
+  return { tier, language };
+}
+
+/** GitHub search query for a stratum (activity window = pushed in the last ACTIVE_WINDOW_DAYS days). */
+export function stratumQuery(st: Stratum, now: number): string {
+  const lang = st.language
+    ? ` language:${st.language.includes('+') || st.language.includes('#') ? `"${st.language}"` : st.language}`
+    : '';
+  return `pushed:>=${daysAgo(now, ACTIVE_WINDOW_DAYS)} fork:false archived:false is:public stars:${st.tier.range}${lang}`;
+}
+
+/** Fallback order when a stratum has no usable repo: same tier any language, then the original top-100 list. */
+export function fallbackStrata(st: Stratum): Stratum[] {
+  return [st, { tier: st.tier }, { tier: STAR_TIERS[STAR_TIERS.length - 1] as Stratum['tier'] }];
+}

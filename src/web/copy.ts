@@ -16,6 +16,28 @@ export const COPY = {
     'AI-assisted PRs benefit most from tests, dependency checks and a careful read of the riskiest files.',
 } as const;
 
+export const ACTION_CTA = {
+  title: 'Put it on every pull request',
+  body: 'Add the free GitHub Action: one comment per PR with where to review first and why. It runs in your own runner, so no code or token ever reaches us.',
+  snippet: `# .github/workflows/pr-risk-gate.yml
+name: PR Risk Gate
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  risk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: priyeshkpandey/bahu-pala/action@v1
+`,
+  copied: 'Workflow copied. Save it in your repo and open a PR.',
+  demoUrl: 'https://github.com/priyeshkpandey/alumnium-experiments/pull/1',
+  docsUrl: 'https://github.com/priyeshkpandey/bahu-pala/tree/main/action',
+} as const;
+
 export const ERROR_COPY: Record<string, { title: string; body: string }> = {
   INVALID_URL: {
     title: 'That does not look like a pull request URL',

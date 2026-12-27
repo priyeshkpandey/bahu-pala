@@ -1,8 +1,9 @@
 import { parseGithubUrl } from '../../core/parse-url.ts';
-import { COPY } from '../copy.ts';
+import { ACTION_CTA, COPY } from '../copy.ts';
 import { clear, el, icon } from '../dom.ts';
 import { EXAMPLES, REPO_EXAMPLES } from '../examples.ts';
 import { track } from '../telemetry/track.ts';
+import { copyText } from '../toast.ts';
 
 export interface HomeHandlers {
   onSubmit(url: string, source: 'input' | 'example'): void;
@@ -125,9 +126,62 @@ export function renderHome(
       el('p', { class: 'mt-4 text-secondary small', text: COPY.privacy }),
     ),
     el('div', { class: 'stats-slot', attrs: { id: 'stats-slot', 'aria-hidden': 'true' } }),
+    actionCta(),
     el('section', { class: 'mt-5', attrs: { id: 'insights' } }),
   );
   input.focus();
+}
+
+/** Install CTA for the GitHub Action (the product's distribution loop). Static copy; data-cta attributes feed funnel telemetry. */
+function actionCta(): HTMLElement {
+  return el(
+    'section',
+    { class: 'card mt-5 mx-auto', attrs: { id: 'action-cta', style: 'max-width: 46rem' } },
+    el(
+      'div',
+      { class: 'card-body' },
+      el('h2', { class: 'h3 mb-2', text: ACTION_CTA.title }),
+      el('p', { class: 'text-secondary', text: ACTION_CTA.body }),
+      el(
+        'pre',
+        {
+          class: 'p-3 mb-3 border rounded overflow-auto small',
+          attrs: { tabindex: '0', 'aria-label': 'Workflow file to copy' },
+        },
+        el('code', { text: ACTION_CTA.snippet }),
+      ),
+      el(
+        'div',
+        { class: 'd-flex flex-wrap gap-2' },
+        el('button', {
+          class: 'btn btn-primary',
+          text: 'Copy workflow',
+          attrs: { type: 'button', 'data-cta': 'action-copy' },
+          on: { click: () => void copyText(ACTION_CTA.snippet, ACTION_CTA.copied) },
+        }),
+        el('a', {
+          class: 'btn btn-link',
+          text: 'See a real PR comment',
+          attrs: {
+            href: ACTION_CTA.demoUrl,
+            target: '_blank',
+            rel: 'noopener',
+            'data-cta': 'action-demo',
+          },
+        }),
+        el('a', {
+          class: 'btn btn-link',
+          text: 'Docs',
+          attrs: {
+            href: ACTION_CTA.docsUrl,
+            target: '_blank',
+            rel: 'noopener',
+            'data-cta': 'action-docs',
+          },
+        }),
+      ),
+    ),
+  );
 }
 
 export function renderLoading(

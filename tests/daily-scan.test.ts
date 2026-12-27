@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   addEntry,
   chooseRepo,
+  fallbackStrata,
   isoDay,
+  LANGUAGES,
   parseHistory,
   parseRepo,
+  pickStratum,
   pruneHistory,
   recentlyUsed,
+  STAR_TIERS,
   scannedToday,
   shuffle,
+  stratumQuery,
 } from '../scripts/daily-scan/lib.ts';
 
 const NOW = Date.parse('2026-12-01T06:00:00Z');
@@ -83,5 +88,34 @@ describe('daily scan helpers', () => {
       parseHistory('{"entries":[{"repo":"a/b","date":"bad"},{"repo":"c/d","date":"2026-01-01"}]}')
         .entries,
     ).toHaveLength(1);
+  });
+});
+
+describe('stratified sampling', () => {
+  it('covers every tier and language across the random range', () => {
+    const tiers = new Set<string>();
+    const langs = new Set<string>();
+    for (let i = 0; i < 1000; i++) {
+      const st = pickStratum(() => (i * 0.6180339887) % 1);
+      tiers.add(st.tier.name);
+      if (st.language) langs.add(st.language);
+    }
+    expect(tiers.size).toBe(STAR_TIERS.length);
+    expect(langs.size).toBe(LANGUAGES.length);
+  });
+
+  it('builds a search query with the star range, activity window and quoted special languages', () => {
+    const q = stratumQuery({ tier: STAR_TIERS[0], language: 'C++' }, NOW);
+    expect(q).toContain('pushed:>=2026-11-24');
+    expect(q).toContain('stars:100..999');
+    expect(q).toContain('language:"C++"');
+    expect(stratumQuery({ tier: STAR_TIERS[3] }, NOW)).not.toContain('language:');
+  });
+
+  it('falls back to the same tier in any language, then the most famous tier', () => {
+    const f = fallbackStrata({ tier: STAR_TIERS[1], language: 'Go' });
+    expect(f).toHaveLength(3);
+    expect(f[1]).toEqual({ tier: STAR_TIERS[1] });
+    expect(f[2]?.tier.name).toBe('famous');
   });
 });
