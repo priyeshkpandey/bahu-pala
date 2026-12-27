@@ -24,6 +24,18 @@ const SECTIONS: Array<[string, string[]]> = [
     ],
   ],
   [
+    'GitHub Action',
+    [
+      'If you add the PR Risk Gate GitHub Action to your own repository, it runs inside your GitHub runner. It reads the pull request through the GitHub API with your workflow token (which never leaves your runner) and posts the report as a comment and job summary on your pull request. It does not send your code, diff, repository name or token to our servers, and it does not collect usage data.',
+    ],
+  ],
+  [
+    'Our own automated visits',
+    [
+      'The operator runs a daily automated job that submits a popular public repository to this site, like a visitor would. Those visits are tagged internally so they are excluded from usage dashboards.',
+    ],
+  ],
+  [
     'Who sees the data',
     [
       'Only the site operator, through an access-restricted dashboard. We do not sell data and do not use advertising or third-party trackers. The page loads no third-party scripts, fonts or analytics.',

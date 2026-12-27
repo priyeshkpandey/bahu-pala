@@ -34,13 +34,21 @@ Notes: Cloud Run reserves `/healthz` (use `/health`). If your organization enfor
 - Re-run the model bake-off: `ANTHROPIC_API_KEY=… FIREWORKS_API_KEY=… npx tsx scripts/compare-llm-bakeoff.ts --run --cap 5` (labels in `scripts/bakeoff-golden.json`; writes `docs/compare-llm-bakeoff.md`).
 - Metrics kill switch: set the Firestore flag `METRICS_ENABLED=false` (or use the admin Overview); takes effect within about two minutes.
 
+## GitHub Action
+
+`action/` is a GitHub Action that runs the same deterministic engine inside a user's own runner and posts one updating PR comment plus a job summary (no code or token leaves their runner; nothing is sent to this server). Usage and inputs: [`action/README.md`](action/README.md). Live example: [alumnium-experiments#1](https://github.com/priyeshkpandey/alumnium-experiments/pull/1).
+
+- Build: `npm run build:action` bundles `action/src` into the **committed** `action/dist/index.js`. Rebuild and commit it whenever `src/core` or `src/server/integrations` change.
+- Release: commit, then move the major tag: `git tag -f -a v1 -m "PR Risk Gate Action v1" && git push -f origin v1` (and add a `v1.x.y` tag). Users reference `priyeshkpandey/bahu-pala/action@v1`.
+- Tests: `tests/action/`.
+
 ## Daily scan job
 
 `.github/workflows/daily-scan.yml` runs every day at 05:17 UTC, with a backup slot at 11:43 UTC that is skipped if the day's scan already happened (GitHub sometimes drops scheduled runs), and on demand (Actions tab → daily-scan → Run workflow, optionally with a repo or another app URL; manual runs always scan). It picks one public repository and submits it through the app's real UI in headless Chrome (home page input + Analyze), waits for the triage queue and the automatic deep analyses, and uploads a screenshot.
 
 - **Candidates:** the 100 most-starred public, non-fork, non-archived repos pushed in the last 7 days. GitHub's search API has no activity ranking, so this is a proxy for "most active". A random eligible repo with at least one open PR is chosen.
 - **No repeats:** a repo is never reused within 100 days. History lives in `history.json` on the `daily-scan-state` branch (pushing it does not trigger a deploy). Delete an entry there to allow a repo sooner.
-- **Traffic:** ordinary visitor traffic (no smoke secret), so it counts in the app's stats like any visitor (scans are triage and never feed public stats; the automatic deep analyses can, subject to the 5-per-day-per-client cap).
+- **Traffic:** ordinary visitor traffic (no smoke secret) tagged with the `x-traffic-source: scan` header, so admin dashboards exclude it while public stats still count it like any visitor (scans are triage and never feed public stats; the automatic deep analyses can, subject to the 5-per-day-per-client cap).
 - **Reading a run:** the step prints `{repo, rows, paging_seconds, deep_analyses, deep_ok, deep_failed, snapshot}`; the job fails if the queue does not render or every deep analysis failed. Large repos spend minutes paging before the deep analyses start. A tiny repo legitimately ends in under a minute.
 - Code: `scripts/daily-scan/` (`lib.ts` pure logic, `pick.ts`, `submit-ui.ts`), tests in `tests/daily-scan.test.ts`.
 
