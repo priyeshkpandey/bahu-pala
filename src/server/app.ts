@@ -66,7 +66,7 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
   const app = new Hono();
   const auth = createAuth(deps, options.auth ?? authOptionsFromEnv());
   const oidc =
-    options.oidc ?? createOidcVerifier({ audience: env.publicUrl, email: env.schedulerSa });
+    options.oidc ?? createOidcVerifier({ audience: env.oidcAudiences, email: env.schedulerSa });
   const adminDir = options.adminDir ?? 'dist/admin';
   const general = new TokenBucketLimiter(120, 60_000, deps.now);
   const analyses = new TokenBucketLimiter(30, 600_000, deps.now);
@@ -98,6 +98,24 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
     if (c.req.path.startsWith('/assets/'))
       c.header('Cache-Control', 'public, max-age=31536000, immutable');
     else if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-cache');
+  });
+
+  // After the custom-domain move, send browsers on the old *.run.app address to the canonical domain.
+  // API, auth, internal (Scheduler), health and the badge image stay served on both hosts.
+  app.use('*', async (c, next) => {
+    const canonical = env.publicUrl ? new URL(env.publicUrl) : undefined;
+    const host = new URL(c.req.url).hostname;
+    const p = c.req.path;
+    if (
+      canonical &&
+      host.endsWith('.run.app') &&
+      host !== canonical.hostname &&
+      (c.req.method === 'GET' || c.req.method === 'HEAD') &&
+      !/^\/(api|auth|internal|health|healthz|badge\.svg)(\/|$|\.)/.test(p)
+    ) {
+      return c.redirect(`${canonical.origin}${p}${new URL(c.req.url).search}`, 301);
+    }
+    await next();
   });
 
   // Request bodies on the API are tiny JSON; cap them early (the telemetry route enforces its own 32 KB).

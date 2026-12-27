@@ -24,6 +24,8 @@ var env = {
   githubToken: secret("GITHUB_TOKEN"),
   ipHashPepper: secret("IP_HASH_PEPPER") ?? "dev-only-pepper",
   publicUrl: process.env.PUBLIC_URL || void 0,
+  /** Accepted Scheduler OIDC audiences: PUBLIC_URL plus optional legacy URLs (comma-separated OIDC_EXTRA_AUDIENCES) during a domain move. */
+  oidcAudiences: [process.env.PUBLIC_URL, ...(process.env.OIDC_EXTRA_AUDIENCES ?? "").split(",")].map((u) => u?.trim()).filter((u) => Boolean(u)),
   oauthClientId: secret("GITHUB_OAUTH_CLIENT_ID"),
   oauthClientSecret: secret("GITHUB_OAUTH_CLIENT_SECRET"),
   adminLogins: (process.env.ADMIN_GITHUB_LOGINS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
@@ -2251,7 +2253,7 @@ var MemoryStore = class {
 
 // action/src/run.ts
 var MARKER = "<!-- bahu-pala:risk-gate -->";
-var SITE = "https://bahu-pala-32odgqwzbq-uc.a.run.app";
+var SITE = "https://pr-gate-bahu-pala.com";
 var MAX_COMMENT = 6e4;
 var BANDS2 = ["Low", "Moderate", "High", "Critical"];
 var input = (env2, name, def = "") => (env2[`INPUT_${name.toUpperCase()}`] ?? def).trim();

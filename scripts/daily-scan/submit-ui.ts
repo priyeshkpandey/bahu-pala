@@ -10,7 +10,7 @@ import { chromium } from '@playwright/test';
 import { parseRepo } from './lib.ts';
 
 const repo = parseRepo(process.env.REPO ?? '');
-const app = (process.env.APP_URL ?? 'https://bahu-pala-32odgqwzbq-uc.a.run.app').replace(/\/$/, '');
+const app = (process.env.APP_URL ?? 'https://pr-gate-bahu-pala.com').replace(/\/$/, '');
 if (!repo) {
   console.error('REPO must be owner/name');
   process.exit(1);

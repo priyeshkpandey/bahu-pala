@@ -28,6 +28,10 @@ export const env = {
   githubToken: secret('GITHUB_TOKEN'),
   ipHashPepper: secret('IP_HASH_PEPPER') ?? 'dev-only-pepper',
   publicUrl: process.env.PUBLIC_URL || undefined,
+  /** Accepted Scheduler OIDC audiences: PUBLIC_URL plus optional legacy URLs (comma-separated OIDC_EXTRA_AUDIENCES) during a domain move. */
+  oidcAudiences: [process.env.PUBLIC_URL, ...(process.env.OIDC_EXTRA_AUDIENCES ?? '').split(',')]
+    .map((u) => u?.trim())
+    .filter((u): u is string => Boolean(u)),
   oauthClientId: secret('GITHUB_OAUTH_CLIENT_ID'),
   oauthClientSecret: secret('GITHUB_OAUTH_CLIENT_SECRET'),
   adminLogins: (process.env.ADMIN_GITHUB_LOGINS ?? '')

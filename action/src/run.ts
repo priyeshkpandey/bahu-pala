@@ -8,7 +8,7 @@ import { createRegistryClient } from '../../src/server/integrations/registries.t
 import { MemoryStore } from '../../src/server/store/memory.ts';
 
 export const MARKER = '<!-- bahu-pala:risk-gate -->';
-const SITE = 'https://bahu-pala-32odgqwzbq-uc.a.run.app';
+const SITE = 'https://pr-gate-bahu-pala.com';
 const MAX_COMMENT = 60_000;
 const BANDS: Band[] = ['Low', 'Moderate', 'High', 'Critical'];
 

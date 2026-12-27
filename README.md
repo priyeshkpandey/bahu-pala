@@ -2,7 +2,7 @@
 
 Paste a public GitHub pull request URL (or a repository URL, to triage all its open PRs) and get a deterministic, explainable risk report: a score, a "review first" file ranking, findings with evidence (invented dependencies, leaked secrets, weakened tests, risky CI changes), and a reviewer checklist. No AI judges your PR. See [METHODOLOGY.md](METHODOLOGY.md) for every weight and threshold.
 
-Live: https://bahu-pala-32odgqwzbq-uc.a.run.app
+Live: https://pr-gate-bahu-pala.com
 
 ## Run locally
 

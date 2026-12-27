@@ -33,7 +33,7 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       OVERRIDE_REPO: ${{ inputs.repo }}
-      APP_URL: ${{ inputs.app_url || 'https://bahu-pala-32odgqwzbq-uc.a.run.app' }}
+      APP_URL: ${{ inputs.app_url || 'https://pr-gate-bahu-pala.com' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -33,7 +33,7 @@ No checkout step is needed and the Action never runs PR code. For maximum safety
 Show readers the repo is checked. The badge is the same static image for everyone: it never shows or sends a repo name, owner or score.
 
 ```markdown
-[![PR Risk Gate: monitored](https://bahu-pala-32odgqwzbq-uc.a.run.app/badge.svg)](https://bahu-pala-32odgqwzbq-uc.a.run.app)
+[![PR Risk Gate: monitored](https://pr-gate-bahu-pala.com/badge.svg)](https://pr-gate-bahu-pala.com)
 ```
 
 ## Inputs
@@ -54,7 +54,7 @@ Outputs: `score`, `band`, `findings`.
 - Fork PRs get a read-only token: the report still appears in the job summary and the Action prints a warning instead of failing.
 - Our own errors never block your PR; only `fail-on` can fail the check.
 - Large PRs: the first 300 files are analyzed and the report says so.
-- Public web version (paste any public PR or repo URL): https://bahu-pala-32odgqwzbq-uc.a.run.app
+- Public web version (paste any public PR or repo URL): https://pr-gate-bahu-pala.com
 
 ## Develop
 
