@@ -15,6 +15,7 @@ import { ipHash, TokenBucketLimiter } from './ratelimit.ts';
 import { createAdminRoutes, runRollup } from './routes/admin.ts';
 import type { AnalyzeTrace } from './routes/analyze.ts';
 import { analyzeUrl, loadReport } from './routes/analyze.ts';
+import { renderBadge } from './routes/badge.ts';
 import { maybeCompare } from './routes/compare.ts';
 import type { ScanInfo } from './routes/repo.ts';
 import { getSnapshot, nextPage, scanSuccessProps, startScan } from './routes/repo.ts';
@@ -286,6 +287,15 @@ export function createApp(deps: Deps, options: AppOptions = {}): Hono {
       throw e;
     }
   }
+
+  // Static README badge (same bytes for everyone; only an aggregate impression event is recorded).
+  app.get('/badge.svg', (c) => {
+    after(() => deps.metrics.emit('badge_view', {}));
+    return c.body(renderBadge(), 200, {
+      'Content-Type': 'image/svg+xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
+    });
+  });
 
   app.get('/api/public-stats', async (c) => {
     c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');

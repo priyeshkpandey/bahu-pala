@@ -8,10 +8,7 @@ const REFERENCE_PRS = [
   'https://github.com/vitejs/vite/pull/24210',
   'https://github.com/flutter/flutter/pull/196758',
 ];
-const REPOS = [
-  'https://github.com/octocat/linguist',
-  'https://github.com/honojs/hono',
-];
+const REPOS = ['https://github.com/octocat/linguist', 'https://github.com/honojs/hono'];
 
 async function submit(page: Page, url: string) {
   await page.goto('/');

@@ -28,6 +28,14 @@ No checkout step is needed and the Action never runs PR code. For maximum safety
 
 **See it live:** [a real PR with the report comment](https://github.com/priyeshkpandey/alumnium-experiments/pull/1) (workflow file: [`pr-risk-gate.yml`](https://github.com/priyeshkpandey/alumnium-experiments/blob/main/.github/workflows/pr-risk-gate.yml)).
 
+## Badge (optional)
+
+Show readers the repo is checked. The badge is the same static image for everyone: it never shows or sends a repo name, owner or score.
+
+```markdown
+[![PR Risk Gate: monitored](https://bahu-pala-32odgqwzbq-uc.a.run.app/badge.svg)](https://bahu-pala-32odgqwzbq-uc.a.run.app)
+```
+
 ## Inputs
 
 | Input             | Default               | What it does                                                                     |
