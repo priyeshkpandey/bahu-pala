@@ -24,7 +24,8 @@
     "loadtest": "tsx scripts/loadtest.ts",
     "license-check": "tsx scripts/license-check.ts",
     "og": "tsx scripts/build-og.ts",
-    "build:action": "tsx scripts/build-action.ts"
+    "build:action": "tsx scripts/build-action.ts",
+    "publish:action": "tsx scripts/publish-action.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.15.0",

@@ -58,4 +58,4 @@ Outputs: `score`, `band`, `findings`.
 
 ## Develop
 
-`npm run build:action` bundles `action/src` into `action/dist/index.js` (committed, as GitHub Actions require). Rebuild and commit it whenever `src/core` or the action changes.
+`npm run build:action` bundles `action/src` into `action/dist/index.js` (committed, as GitHub Actions require). Rebuild and commit it whenever `src/core` or the action changes, then run `npm run publish:action -- --tag v1.x.y` to sync the standalone Marketplace repo (`priyeshkpandey/pr-risk-gate-action`).

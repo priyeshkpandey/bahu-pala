@@ -1,5 +1,5 @@
 name: "PR Risk Gate"
-description: "Deterministic, explainable risk report on every pull request: where to review first, hallucinated dependencies, leaked secrets, weakened tests. No LLM, no code leaves your runner."
+description: "Deterministic PR risk report: review-first files, fake dependencies, leaked secrets, weak tests. No LLM; code stays local."
 author: "bahu-pala"
 branding:
   icon: "shield"
