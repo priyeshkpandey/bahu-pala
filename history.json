@@ -107,6 +107,10 @@
     {
       "repo": "react/react-native",
       "date": "2026-12-26"
+    },
+    {
+      "repo": "Genymobile/scrcpy",
+      "date": "2026-12-27"
     }
   ]
 }
