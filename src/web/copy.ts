@@ -31,11 +31,11 @@ jobs:
   risk:
     runs-on: ubuntu-latest
     steps:
-      - uses: priyeshkpandey/bahu-pala/action@v1
+      - uses: priyeshkpandey/pr-risk-gate-action@v1
 `,
   copied: 'Workflow copied. Save it in your repo and open a PR.',
   demoUrl: 'https://github.com/priyeshkpandey/alumnium-experiments/pull/1',
-  docsUrl: 'https://github.com/priyeshkpandey/bahu-pala/tree/main/action',
+  docsUrl: 'https://github.com/priyeshkpandey/pr-risk-gate-action',
 } as const;
 
 export const ERROR_COPY: Record<string, { title: string; body: string }> = {

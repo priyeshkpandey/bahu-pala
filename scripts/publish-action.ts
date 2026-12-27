@@ -51,7 +51,6 @@ SOFTWARE.
 
 function marketplaceReadme(): string {
   let r = readFileSync('action/README.md', 'utf8');
-  r = r.replaceAll('priyeshkpandey/bahu-pala/action@v1', `${SLUG}@v1`);
   r = r.replaceAll('(../METHODOLOGY.md)', `(${SOURCE}/blob/main/METHODOLOGY.md)`);
   r = r.replace(
     '`npm run build:action` bundles',

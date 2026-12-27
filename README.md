@@ -39,7 +39,7 @@ Notes: Cloud Run reserves `/healthz` (use `/health`). If your organization enfor
 `action/` is a GitHub Action that runs the same deterministic engine inside a user's own runner and posts one updating PR comment plus a job summary (no code or token leaves their runner; nothing is sent to this server). Usage and inputs: [`action/README.md`](action/README.md). Live example: [alumnium-experiments#1](https://github.com/priyeshkpandey/alumnium-experiments/pull/1).
 
 - Build: `npm run build:action` bundles `action/src` into the **committed** `action/dist/index.js`. Rebuild and commit it whenever `src/core` or `src/server/integrations` change.
-- Release: commit, then move the major tag: `git tag -f -a v1 -m "PR Risk Gate Action v1" && git push -f origin v1` (and add a `v1.x.y` tag). Users reference `priyeshkpandey/bahu-pala/action@v1`.
+- Release: commit, then `npm run publish:action -- --tag v1.x.y` (syncs the standalone Marketplace repo `priyeshkpandey/pr-risk-gate-action` and moves its `v1` tag). Users reference `priyeshkpandey/pr-risk-gate-action@v1`; the old `priyeshkpandey/bahu-pala/action@v1` path keeps working while its tag is kept in step.
 - Tests: `tests/action/`.
 
 ## Daily scan job
