@@ -4,6 +4,7 @@ import { detectAiSignals, isDepBot } from './checks/c10-ai.ts';
 import { noiseFiles } from './checks/c12-noise.ts';
 import { CHECKS } from './checks/index.ts';
 import { effectiveLoc } from './checks/util.ts';
+import { detectMoves } from './moves.ts';
 import { rankFiles } from './rank-files.ts';
 import { computeScore } from './score.ts';
 import type { CheckContext, CheckId, Finding, PrInput, Report } from './types.ts';
@@ -21,6 +22,7 @@ export function analyzePr(input: PrInput, ctx: CheckContext): Report {
   const { score, band, breakdown, criticalFloorApplied } = computeScore(findings);
   const ranking = rankFiles(input, findings);
   const partial = Boolean(input.partial);
+  const moves = detectMoves(input);
   return {
     engineVersion: ENGINE_VERSION,
     score,
@@ -40,6 +42,8 @@ export function analyzePr(input: PrInput, ctx: CheckContext): Report {
       additions: input.files.reduce((n, f) => n + f.additions, 0),
       deletions: input.files.reduce((n, f) => n + f.deletions, 0),
       effectiveLoc: effectiveLoc(input),
+      pureRenames: moves.pureRenames.size,
+      movedLines: moves.totalMoved,
     },
     checksFired: [
       ...new Set(findings.filter((f) => f.points > 0).map((f) => f.checkId)),

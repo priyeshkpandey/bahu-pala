@@ -1,5 +1,6 @@
 import { classifyFile } from '../classify-files.ts';
 import { parsePatch } from '../diff-parser.ts';
+import { detectMoves, discountedChange } from '../moves.ts';
 import { scrub } from '../redact.ts';
 import type { CheckId, Finding, PrFile, PrInput, Severity } from '../types.ts';
 
@@ -38,12 +39,14 @@ export function parsed(file: PrFile) {
   return parsePatch(file.patch);
 }
 
+/** Changed lines excluding generated/lock files; moved lines count at a reduced weight (see core/moves.ts). */
 export function effectiveLoc(input: PrInput): number {
+  const moves = detectMoves(input);
   let loc = 0;
   for (const f of input.files) {
-    if (!classifyFile(f.path).isGenerated) loc += f.additions + f.deletions;
+    if (!classifyFile(f.path).isGenerated) loc += discountedChange(f, moves);
   }
-  return loc;
+  return Math.round(loc);
 }
 
 export function hasPatches(input: PrInput): boolean {

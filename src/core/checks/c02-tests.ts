@@ -1,5 +1,6 @@
 import { THRESHOLDS as T, WEIGHTS } from '../../server/config.ts';
 import { classifyFile } from '../classify-files.ts';
+import { isPureRename } from '../moves.ts';
 import type { Check } from '../types.ts';
 import { mk } from './util.ts';
 
@@ -7,7 +8,10 @@ export const c02Tests: Check = {
   id: 'C2',
   requires: 'meta',
   run(input) {
-    const classes = input.files.map((f) => ({ f, c: classifyFile(f.path) }));
+    // A file that was only renamed has no content to test (and a renamed test file is not a test change).
+    const classes = input.files
+      .filter((f) => !isPureRename(f))
+      .map((f) => ({ f, c: classifyFile(f.path) }));
     const src = classes.filter((x) => x.c.isSource);
     const tests = classes.filter((x) => x.c.isTest);
     if (src.length === 0) return [];

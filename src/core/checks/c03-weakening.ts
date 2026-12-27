@@ -1,5 +1,6 @@
 import { THRESHOLDS as T } from '../../server/config.ts';
 import { classifyFile } from '../classify-files.ts';
+import { detectMoves } from '../moves.ts';
 import type { Check, Finding } from '../types.ts';
 import { mk, parsed, pointsOnFirst } from './util.ts';
 
@@ -15,6 +16,7 @@ export const c03Weakening: Check = {
   requires: 'patch',
   run(input) {
     const findings: Finding[] = [];
+    const moves = detectMoves(input);
     let events = 0;
     for (const file of input.files) {
       if (!classifyFile(file.path).isTest) continue;
@@ -32,11 +34,16 @@ export const c03Weakening: Check = {
         }
         continue;
       }
-      const { added, removed } = parsed(file);
+      const { added, removed: allRemoved } = parsed(file);
+      // Tests that were only MOVED to another place (file or position) are not removed: ignore matched lines on both sides.
+      const movedOut = moves.movedRemovedLines.get(file.path);
+      const movedIn = moves.movedAddedLines.get(file.path);
+      const removed = allRemoved.filter((l) => !movedOut?.has(l.line));
+      const addedStay = added.filter((l) => !movedIn?.has(l.line));
       const count = (lines: { text: string }[], re: RegExp) =>
         lines.filter((l) => re.test(l.text)).length;
-      const netAssert = Math.max(0, count(removed, ASSERT_RE) - count(added, ASSERT_RE));
-      const netTests = Math.max(0, count(removed, TEST_DECL_RE) - count(added, TEST_DECL_RE));
+      const netAssert = Math.max(0, count(removed, ASSERT_RE) - count(addedStay, ASSERT_RE));
+      const netTests = Math.max(0, count(removed, TEST_DECL_RE) - count(addedStay, TEST_DECL_RE));
       const skips = added.filter((l) => SKIP_RE.test(l.text));
       if (netTests > 0 || file.status === 'removed') {
         events += Math.max(1, netTests);

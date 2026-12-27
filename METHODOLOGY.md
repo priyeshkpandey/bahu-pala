@@ -34,7 +34,17 @@ Each check contributes points up to its maximum. The total is summed, rounded an
 
 ## Review-first ranking
 
-Per-file risk = `min(10, changed lines / 50)` + 3 per sensitive category + 2 if a source file changed and the PR has no test changes + 2 for a dependency manifest + severity points of findings on that file (low 1, medium 3, high 6, critical 10). Generated files are excluded. The top 15 are shown. `top3RiskShare` (the share of total risk in the top 3 files) is only reported for PRs with 6 or more ranked files.
+Per-file risk = `min(10, discounted changed lines / 50)` + 3 per sensitive category + 2 if a source file changed and the PR has no test changes + 2 for a dependency manifest + severity points of findings on that file (low 1, medium 3, high 6, critical 10). Generated files are excluded. The top 15 are shown. `top3RiskShare` (the share of total risk in the top 3 files) is only reported for PRs with 6 or more ranked files.
+
+## Renames and moved code (engine 0.2.0)
+
+Refactors that mostly move code should not look like new logic, so the engine discounts them in size math only:
+
+- **Pure renames:** a file that GitHub reports as renamed/copied with 0 added and 0 deleted lines is listed in review-first with a fixed risk of 0.5 and the reason "renamed, no content change". It is ignored by C2 (a renamed source file is not "source changed without tests", and a renamed test file is not a test change).
+- **Moved lines:** an added line whose text (whitespace collapsed, at least 12 characters) equals a line removed anywhere in the same PR is a move. Each removed line can be matched once, so a copy that is really new still counts in full. Moved lines count at 0.2 of a normal changed line in C1 (effective LOC) and in per-file ranking; a file mostly made of moved lines shows "N moved lines (discounted)". Reindented lines match too.
+- **C3:** tests that were only moved (their declarations and assertions matched as moved) are not counted as removed tests. Genuinely removed tests are still flagged even if unrelated tests were added elsewhere.
+- **Security checks are not discounted:** C5 (secrets), C8 (dangerous patterns) and the other content checks still scan every added line, moved or not.
+- The report states the discount ("Size is discounted for N pure renames and M moved lines"). Limits: matching is exact line text, not semantic, so a moved block with small edits only partly matches; files without a patch (very large or binary) cannot be checked for moves.
 
 ## Limits and honesty
 

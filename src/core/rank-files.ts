@@ -1,5 +1,6 @@
 import { FILE_RISK_SEVERITY_PTS, THRESHOLDS as T } from '../server/config.ts';
 import { classifyFile } from './classify-files.ts';
+import { detectMoves, discountedChange, isPureRename } from './moves.ts';
 import type { Finding, PrInput, RankedFile } from './types.ts';
 
 export interface Ranking {
@@ -10,13 +11,29 @@ export interface Ranking {
 
 export function rankFiles(input: PrInput, findings: Finding[]): Ranking {
   const noTests = !input.files.some((f) => classifyFile(f.path).isTest);
+  const moves = detectMoves(input);
   const ranked: RankedFile[] = [];
   for (const f of input.files) {
     const cls = classifyFile(f.path);
     if (cls.isGenerated) continue;
     const reasons: string[] = [];
-    let risk = Math.min(10, (f.additions + f.deletions) / 50);
+    if (isPureRename(f)) {
+      // Only the path changed: nothing to read. Still listed (low) so the reviewer sees what moved.
+      ranked.push({
+        path: f.path,
+        risk: T.pureRenameRisk,
+        reasons: ['renamed, no content change'],
+        additions: 0,
+        deletions: 0,
+      });
+      continue;
+    }
+    const changed = discountedChange(f, moves);
+    let risk = Math.min(10, changed / 50);
     if (risk >= 2) reasons.push(`${f.additions + f.deletions} changed lines`);
+    const moved = (moves.movedAdds.get(f.path) ?? 0) + (moves.movedDels.get(f.path) ?? 0);
+    if (moved >= 10 && moved * 2 >= f.additions + f.deletions)
+      reasons.push(`${moved} moved lines (discounted)`);
     for (const c of cls.sensitive) {
       risk += 3;
       reasons.push(`sensitive: ${c}`);

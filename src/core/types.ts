@@ -128,7 +128,15 @@ export interface Report {
   aiSignals: AiSignal[];
   depBot: boolean;
   partial: boolean;
-  stats: { files: number; additions: number; deletions: number; effectiveLoc: number };
+  stats: {
+    files: number;
+    additions: number;
+    deletions: number;
+    effectiveLoc: number;
+    /** Files only renamed/copied, and lines detected as moved (both discounted in size math). */
+    pureRenames?: number;
+    movedLines?: number;
+  };
   checksFired: CheckId[];
 }
 

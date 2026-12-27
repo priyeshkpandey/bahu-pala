@@ -21,6 +21,12 @@ export function renderMarkdown(
     '',
   );
   if (report.partial) l.push('> Large PR: only part of the file list was analyzed.', '');
+  const { pureRenames = 0, movedLines = 0 } = report.stats;
+  if (pureRenames > 0 || movedLines > 0)
+    l.push(
+      `> Size is discounted for ${pureRenames} pure rename${pureRenames === 1 ? '' : 's'} and ${movedLines} moved line${movedLines === 1 ? '' : 's'}. Secret and pattern checks still scan every added line.`,
+      '',
+    );
   l.push('| Check | Points |', '|---|---|');
   for (const b of report.breakdown.filter((x) => x.max > 0))
     l.push(`| ${b.checkId} ${b.label} | ${b.points}/${b.max} |`);

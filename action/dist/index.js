@@ -10,7 +10,7 @@ if (process.env.GITHUB_ACTIONS !== "true") {
   } catch {
   }
 }
-var ENGINE_VERSION = "0.1.0";
+var ENGINE_VERSION = "0.2.0";
 if (process.env.NODE_ENV === "production" && (process.env.STORAGE ?? "memory") === "gcp") {
   for (const name of ["SESSION_SECRET", "IP_HASH_PEPPER"]) {
     if ((process.env[name] ?? "").length < 16)
@@ -97,6 +97,11 @@ var THRESHOLDS = {
   hygieneGiantCommitLoc: 1e3,
   hygieneMixedPts: 2,
   hygieneBodyMinChars: 20,
+  /** Rename/move detection: lines shorter than this (normalized) never count as moved; a moved line counts this fraction of a new one in size math. */
+  moveMinChars: 12,
+  movedLineWeight: 0.2,
+  /** Review-first risk of a file that was only renamed/copied (no content change). */
+  pureRenameRisk: 0.5,
   /** Review-first ranking. */
   rankTop: 15,
   top3ShareMinFiles: 6
@@ -320,6 +325,69 @@ function parsePatch(patch) {
   return out;
 }
 
+// src/core/moves.ts
+var isPureRename = (f) => (f.status === "renamed" || f.status === "copied") && f.additions === 0 && f.deletions === 0;
+var MAX_LINES = 2e5;
+var norm = (s) => s.replace(/\s+/g, " ").trim();
+var addTo = (m, path, line) => {
+  const set = m.get(path);
+  if (set) set.add(line);
+  else m.set(path, /* @__PURE__ */ new Set([line]));
+};
+var cache = /* @__PURE__ */ new WeakMap();
+function detectMoves(input2) {
+  const hit = cache.get(input2);
+  if (hit) return hit;
+  const info = {
+    pureRenames: /* @__PURE__ */ new Set(),
+    movedAdds: /* @__PURE__ */ new Map(),
+    movedDels: /* @__PURE__ */ new Map(),
+    movedRemovedLines: /* @__PURE__ */ new Map(),
+    movedAddedLines: /* @__PURE__ */ new Map(),
+    totalMoved: 0
+  };
+  const removed = /* @__PURE__ */ new Map();
+  const parsedFiles = [];
+  let seen = 0;
+  for (const f of input2.files) {
+    if (isPureRename(f)) info.pureRenames.add(f.path);
+    if (!f.patch || classifyFile(f.path).isGenerated) continue;
+    const p = parsePatch(f.patch);
+    seen += p.added.length + p.removed.length;
+    if (seen > MAX_LINES) break;
+    for (const r of p.removed) {
+      const n = norm(r.text);
+      if (n.length < THRESHOLDS.moveMinChars) continue;
+      const entry = { path: f.path, line: r.line };
+      const stack = removed.get(n);
+      if (stack) stack.push(entry);
+      else removed.set(n, [entry]);
+    }
+    parsedFiles.push({
+      path: f.path,
+      added: p.added.map((a) => ({ n: norm(a.text), line: a.line }))
+    });
+  }
+  for (const pf of parsedFiles) {
+    for (const { n, line } of pf.added) {
+      if (n.length < THRESHOLDS.moveMinChars) continue;
+      const from = removed.get(n)?.pop();
+      if (from === void 0) continue;
+      info.movedAdds.set(pf.path, (info.movedAdds.get(pf.path) ?? 0) + 1);
+      info.movedDels.set(from.path, (info.movedDels.get(from.path) ?? 0) + 1);
+      addTo(info.movedAddedLines, pf.path, line);
+      addTo(info.movedRemovedLines, from.path, from.line);
+      info.totalMoved++;
+    }
+  }
+  cache.set(input2, info);
+  return info;
+}
+function discountedChange(f, m) {
+  const moved = (m.movedAdds.get(f.path) ?? 0) + (m.movedDels.get(f.path) ?? 0);
+  return f.additions + f.deletions - moved * (1 - THRESHOLDS.movedLineWeight);
+}
+
 // src/core/secret-patterns.ts
 var SECRET_PATTERNS = [
   {
@@ -429,11 +497,12 @@ function parsed(file) {
   return parsePatch(file.patch);
 }
 function effectiveLoc(input2) {
+  const moves = detectMoves(input2);
   let loc = 0;
   for (const f of input2.files) {
-    if (!classifyFile(f.path).isGenerated) loc += f.additions + f.deletions;
+    if (!classifyFile(f.path).isGenerated) loc += discountedChange(f, moves);
   }
-  return loc;
+  return Math.round(loc);
 }
 function hasPatches(input2) {
   return input2.files.some((f) => f.patch !== void 0);
@@ -550,7 +619,7 @@ var c02Tests = {
   id: "C2",
   requires: "meta",
   run(input2) {
-    const classes = input2.files.map((f) => ({ f, c: classifyFile(f.path) }));
+    const classes = input2.files.filter((f) => !isPureRename(f)).map((f) => ({ f, c: classifyFile(f.path) }));
     const src = classes.filter((x) => x.c.isSource);
     const tests = classes.filter((x) => x.c.isTest);
     if (src.length === 0) return [];
@@ -597,6 +666,7 @@ var c03Weakening = {
   requires: "patch",
   run(input2) {
     const findings = [];
+    const moves = detectMoves(input2);
     let events = 0;
     for (const file of input2.files) {
       if (!classifyFile(file.path).isTest) continue;
@@ -614,10 +684,14 @@ var c03Weakening = {
         }
         continue;
       }
-      const { added, removed } = parsed(file);
+      const { added, removed: allRemoved } = parsed(file);
+      const movedOut = moves.movedRemovedLines.get(file.path);
+      const movedIn = moves.movedAddedLines.get(file.path);
+      const removed = allRemoved.filter((l) => !movedOut?.has(l.line));
+      const addedStay = added.filter((l) => !movedIn?.has(l.line));
       const count = (lines, re) => lines.filter((l) => re.test(l.text)).length;
-      const netAssert = Math.max(0, count(removed, ASSERT_RE) - count(added, ASSERT_RE));
-      const netTests = Math.max(0, count(removed, TEST_DECL_RE) - count(added, TEST_DECL_RE));
+      const netAssert = Math.max(0, count(removed, ASSERT_RE) - count(addedStay, ASSERT_RE));
+      const netTests = Math.max(0, count(removed, TEST_DECL_RE) - count(addedStay, TEST_DECL_RE));
       const skips = added.filter((l) => SKIP_RE.test(l.text));
       if (netTests > 0 || file.status === "removed") {
         events += Math.max(1, netTests);
@@ -1635,13 +1709,28 @@ var CHECKS = [
 // src/core/rank-files.ts
 function rankFiles(input2, findings) {
   const noTests = !input2.files.some((f) => classifyFile(f.path).isTest);
+  const moves = detectMoves(input2);
   const ranked = [];
   for (const f of input2.files) {
     const cls = classifyFile(f.path);
     if (cls.isGenerated) continue;
     const reasons = [];
-    let risk = Math.min(10, (f.additions + f.deletions) / 50);
+    if (isPureRename(f)) {
+      ranked.push({
+        path: f.path,
+        risk: THRESHOLDS.pureRenameRisk,
+        reasons: ["renamed, no content change"],
+        additions: 0,
+        deletions: 0
+      });
+      continue;
+    }
+    const changed = discountedChange(f, moves);
+    let risk = Math.min(10, changed / 50);
     if (risk >= 2) reasons.push(`${f.additions + f.deletions} changed lines`);
+    const moved = (moves.movedAdds.get(f.path) ?? 0) + (moves.movedDels.get(f.path) ?? 0);
+    if (moved >= 10 && moved * 2 >= f.additions + f.deletions)
+      reasons.push(`${moved} moved lines (discounted)`);
     for (const c of cls.sensitive) {
       risk += 3;
       reasons.push(`sensitive: ${c}`);
@@ -1727,6 +1816,7 @@ function analyzePr(input2, ctx) {
   const { score, band, breakdown, criticalFloorApplied } = computeScore(findings);
   const ranking = rankFiles(input2, findings);
   const partial = Boolean(input2.partial);
+  const moves = detectMoves(input2);
   return {
     engineVersion: ENGINE_VERSION,
     score,
@@ -1745,7 +1835,9 @@ function analyzePr(input2, ctx) {
       files: input2.files.length,
       additions: input2.files.reduce((n, f) => n + f.additions, 0),
       deletions: input2.files.reduce((n, f) => n + f.deletions, 0),
-      effectiveLoc: effectiveLoc(input2)
+      effectiveLoc: effectiveLoc(input2),
+      pureRenames: moves.pureRenames.size,
+      movedLines: moves.totalMoved
     },
     checksFired: [
       ...new Set(findings.filter((f) => f.points > 0).map((f) => f.checkId))
@@ -1770,6 +1862,12 @@ function renderMarkdown(report, meta) {
     ""
   );
   if (report.partial) l.push("> Large PR: only part of the file list was analyzed.", "");
+  const { pureRenames = 0, movedLines = 0 } = report.stats;
+  if (pureRenames > 0 || movedLines > 0)
+    l.push(
+      `> Size is discounted for ${pureRenames} pure rename${pureRenames === 1 ? "" : "s"} and ${movedLines} moved line${movedLines === 1 ? "" : "s"}. Secret and pattern checks still scan every added line.`,
+      ""
+    );
   l.push("| Check | Points |", "|---|---|");
   for (const b of report.breakdown.filter((x) => x.max > 0))
     l.push(`| ${b.checkId} ${b.label} | ${b.points}/${b.max} |`);

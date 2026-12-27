@@ -8,7 +8,7 @@ if (process.env.GITHUB_ACTIONS !== 'true') {
   } catch {}
 }
 
-export const ENGINE_VERSION = '0.1.0';
+export const ENGINE_VERSION = '0.2.0';
 
 // Fail closed: in production a missing/short secret would fall back to a public development default
 // (which would let anyone forge admin sessions or predict rate-limit hashes).
@@ -110,6 +110,11 @@ export const THRESHOLDS = {
   hygieneGiantCommitLoc: 1000,
   hygieneMixedPts: 2,
   hygieneBodyMinChars: 20,
+  /** Rename/move detection: lines shorter than this (normalized) never count as moved; a moved line counts this fraction of a new one in size math. */
+  moveMinChars: 12,
+  movedLineWeight: 0.2,
+  /** Review-first risk of a file that was only renamed/copied (no content change). */
+  pureRenameRisk: 0.5,
   /** Review-first ranking. */
   rankTop: 15,
   top3ShareMinFiles: 6,
