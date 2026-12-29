@@ -123,6 +123,10 @@
     {
       "repo": "DebugSwift/DebugSwift",
       "date": "2026-12-28"
+    },
+    {
+      "repo": "charmbracelet/bubbletea",
+      "date": "2026-12-29"
     }
   ]
 }
